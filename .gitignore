@@ -15,3 +15,4 @@ sandbox/collectionops/data/*.db
 .workspaces/
 evals/results/*.tmp.json
 .DS_Store
+*.tsbuildinfo

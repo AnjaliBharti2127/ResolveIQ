@@ -62,11 +62,11 @@ def create_app() -> FastAPI:
                                        "duration_ms": round((time.perf_counter() - start) * 1000, 1)})
         return response
 
-    from app.routers import (approvals, inbox, issues, knowledge, metrics, org, prds, sandbox, system)
+    from app.routers import (approvals, evals, inbox, issues, knowledge, metrics, org, prds, sandbox, system)
     api = APIRouter(prefix="/api/v1")
     for r in (system.router, org.router, issues.router, issues.runs_router, approvals.router, knowledge.router,
               inbox.router, prds.router, prds.conflicts_router, prds.tickets_router, sandbox.router,
-              metrics.router):
+              metrics.router, evals.router):
         api.include_router(r)
     app.include_router(api)
     return app
