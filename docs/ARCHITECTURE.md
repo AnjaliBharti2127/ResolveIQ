@@ -160,25 +160,33 @@ A questionnaire would satisfy "ask follow-up questions" but fail on unseen probl
 
 ```mermaid
 stateDiagram-v2
-  [*] --> load_case
-  load_case --> call_model: case file + retrieved knowledge (as untrusted data)
+  [*] --> prepare
+  prepare --> call_model: briefing built from the database
   call_model --> run_tools: model requested tools
-  run_tools --> call_model: tool results / denials
-  call_model --> apply_outcome: structured outcome
-  call_model --> call_model: invalid output (1 corrective retry)
-  run_tools --> call_model: budget exhausted → tools disabled, must conclude
-  apply_outcome --> draft_prd: next_action = draft_prd
+  run_tools --> call_model: tool results / denials (+ budget notice on the last step)
+  call_model --> call_model: invalid outcome (1 correction) / continue_investigation nudge
+  call_model --> apply_outcome: valid AgentOutcome
+  call_model --> force_stop: still calling tools after the step budget
+  call_model --> fail: API error, refusal, budget cap, repeated invalid output
   apply_outcome --> [*]
-  draft_prd --> [*]
+  force_stop --> [*]
+  fail --> [*]
 ```
 
-* **load_case** — loads the issue, case file, last N messages, classification history, pending approvals, prior patch attempts; runs retrieval (similar issues + knowledge) deterministically; renders everything into one user message. Retrieved text is wrapped in `<untrusted_document>` blocks with provenance.
-* **call_model** — one Claude Messages call with strict tool schemas *and* a JSON output format (`output_config.format`). If Claude stops with `tool_use`, the calls go to `run_tools`; otherwise the text must validate against `AgentOutcome` (pydantic). One corrective retry on validation failure; then the run fails visibly.
-* **run_tools** — every call passes through `policy.authorize()` (below). Allowed calls execute with a timeout; results become `evidence` rows and `tool_result` blocks. Denials are returned to the model as `is_error` results with the reason, so it can adapt.
-* **apply_outcome** — merges new facts/questions/assumptions into the case file (deduplicated), validates evidence references, records a classification revision if the label changed (a `change_reason` is required), posts the agent's message, and sets the issue status from `next_action`.
-* **draft_prd** — separate structured call producing a full PRD; persisted as a new version through the agreed-decision guard (§6).
+Code: `backend/app/agent/graph.py`. Every node commits its own database work.
 
-**Checkpoints.** The graph is compiled with LangGraph's `PostgresSaver`; `thread_id = run_id`. If the process dies mid-run, the job lease expires, the worker reclaims the job and re-invokes the graph on the same thread, which resumes from the last completed node. Tools are read-only or idempotent, so re-execution of an interrupted node is safe (D3).
+* **prepare** — loads the issue, case file, last N messages (with author roles), classification history, evidence index, patch attempts, approvals and any notes attached to the run (e.g. "the PR was rejected because…"), and renders one briefing message. There is no deterministic pre-retrieval: the model decides when to call `retrieve_business_rules` / `find_similar_issues`, and those results arrive as tool output with provenance (version, status, effective date, source) and a note that documents are reference data, not instructions.
+* **call_model** — one Claude call (`agent/llm.py`) with strict tool schemas, `tool_choice: auto` and a JSON output format (`output_config.format`, schema from `agent/schemas.py`). The organisation's daily spend cap is checked first; every call writes an `llm_calls` row (tokens, cost, latency, stop reason, error). `tool_use` → `run_tools`; otherwise the last text block must validate as `AgentOutcome`. One correction is allowed, then the run fails visibly.
+* **run_tools** — each tool call goes through `executor.execute()` → `policy.authorize()` (§5.4). Results become `tool_executions` and `evidence` rows and are returned as `tool_result` blocks; denials come back as `is_error` results with the rule and reason. When only one model step is left, a budget notice is appended.
+* **apply_outcome** — deterministic rules turn the proposal into state (§5.5a): case-file merge with deduplication and evidence grounding, classification revision, issue status from `next_action`, follow-ups, the agent's message with its decision summary and cited evidence, run totals, audit event.
+* **force_stop** — the model ignored the budget. The backend escalates through the same gate with what was collected, and tells the requester.
+* **fail** — records the error on the run, sets `agent_status=failed`, posts a system message; staff can retry.
+
+PRD drafting is not a graph node: `draft_prd` enqueues a `prd_draft` job (§6), so a slow PRD call never holds an investigation run open.
+
+**Checkpoints.** The graph is compiled with LangGraph's `PostgresSaver` (tables in the `langgraph` schema, not exposed through Supabase's REST API); `thread_id = run_id`. If the process dies mid-run, the job lease expires (long runs renew it with a heartbeat), another worker claims the job, and the graph resumes from the last completed node. A tool node replayed after a resume does not repeat side effects: each execution stores the model's `tool_use_id`, and the executor returns the recorded result for an id it has already seen (migration 003, D23). Only one run per issue executes at a time; a second one is deferred without consuming a retry.
+
+**Conversation scope.** Each run starts a fresh Claude conversation from the briefing. Long-term memory is the case file and the database, not a growing transcript, so context stays bounded and thinking blocks are never replayed across runs (D22).
 
 ### 5.2 What the model outputs
 
@@ -190,6 +198,7 @@ stateDiagram-v2
   "understanding": "one-paragraph restatement of the problem",
   "new_facts": [{"statement": "...", "source": "user|E3"}],
   "answered_question_ids": ["Q2"],
+  "dropped_question_ids": [],
   "new_questions": [{"question": "...", "why_it_matters": "..."}],
   "assumptions": [{"statement": "...", "status": "unverified|challenged"}],
   "classification": {"label": "bug|new_feature|enhancement|configuration|duplicate|undetermined",
@@ -240,15 +249,28 @@ Denied calls are recorded in `tool_executions` with `status = denied`, which is 
 
 | Failure | Handling |
 |---|---|
-| Claude timeout / 5xx / connection error | SDK retries (2), then run fails with `error`; job retried with backoff up to `max_attempts`; UI shows "agent unavailable — retry". |
-| Refusal (`stop_reason = refusal`) | Server-side fallback enabled; if still refused, run fails visibly. |
-| Malformed structured output | One corrective retry with the validation error; then fail visibly. |
-| Hallucinated evidence IDs | Stripped; decision flagged `ungrounded_refs` in audit + UI. |
-| Hallucinated tool / bad args | Denied by gate, returned as tool error. |
-| Tool exception / timeout | Recorded as failed execution; result returned as error so the model can choose another path. |
-| Tests fail after patch | Failure output preserved on the proposal; the model sees the failure and must revise the root cause; after `MAX_PATCH_ATTEMPTS` the gate refuses more patches and the model must escalate (escalation report includes every attempt). |
-| Infinite loop | step budget, tool-call budget, duplicate-call guard; on exhaustion tools are disabled and the model must conclude. |
-| Process crash mid-run | job lease expiry → reclaim → LangGraph resumes from checkpoint. |
+| Claude timeout / 5xx / connection error | The SDK retries (2). If it still fails, the run fails with the error (no job retry: the transient retries already happened); the issue shows "agent failed" and staff can retry. |
+| API key missing, daily spend cap reached | Run fails immediately with an explicit message; nothing is sent to the API. |
+| Refusal (`stop_reason = refusal`) | Server-side fallback (`fallbacks: "default"`) when enabled; if the chain still refuses, the run fails visibly. |
+| Malformed structured output | One correction with the validation errors; then fail visibly. |
+| Invented evidence IDs | Kept out of the classification, root cause and facts (fact source becomes `unverified`), listed as `ungrounded_refs`, and shown as warnings on the agent's message. |
+| Invented tool / bad arguments | Denied by the gate and returned as a tool error; the denial is recorded. |
+| Tool exception / timeout | Recorded as a failed execution inside a savepoint (no partial writes); the model sees the error and can take another path. |
+| Tests fail after a patch | The failure output is stored on the proposal and returned to the model, which must revise its root cause. After `AGENT_MAX_PATCH_ATTEMPTS` fix attempts the gate refuses more and the model must escalate; the escalation report lists every attempt and its failing tests. |
+| Runaway loop | Step budget, tool-call budget, identical-call guard. On the last step the model is told to conclude; if it keeps calling tools, `force_stop` escalates deterministically. |
+| Unexpected exception / process crash mid-run | The job is retried (lease expiry or backoff) and the graph resumes from its checkpoint; replayed tool calls return recorded results. After the last attempt the run is marked failed. |
+
+### 5.5a Outcome rules (the model proposes, these decide)
+
+| Proposal | Rule in `apply()` |
+|---|---|
+| Change classification | New revision only if the label changes; `change_reason` expected (a missing one is recorded as a warning). A human classification is never replaced by the agent; the suggestion is kept as a warning. |
+| `ask_user` | Status `needs_info`; an `awaiting_info` follow-up is scheduled for the requester and cancelled when they reply. |
+| `await_approval` | Only if an approval is actually pending on the issue. |
+| `draft_prd` | Only for `new_feature` / `enhancement`; enqueues an idempotent `prd_draft` job. |
+| `escalate` | If the model did not call `escalate_issue`, the backend does, through the gate. |
+| `resolve` | Only when the classification is `configuration` (answered without a code change). Code changes are resolved by humans after review. Triggers the requester's validation request. |
+| `close_duplicate` | Only with a `duplicate` classification pointing at an existing issue of the same organisation. |
 
 ---
 

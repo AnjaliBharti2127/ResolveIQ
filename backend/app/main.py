@@ -39,6 +39,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="ResolveIQ API", version="0.1.0", lifespan=lifespan,
                   docs_url="/api/docs", openapi_url="/api/openapi.json")
     install_error_handlers(app)
+    from app.agent import effects  # noqa: F401  (registers approval effects before any decision is made)
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "DELETE"],
                        allow_headers=["Authorization", "Content-Type", "X-Org-Id", "X-Request-Id"],

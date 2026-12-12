@@ -76,6 +76,7 @@ def decide(db: Session, p: Principal, approval_id: uuid.UUID, *, approve: bool, 
     audit.record(db, org_id=p.org_id, actor_id=p.user_id, action=f"approval.{approval.status}",
                  entity_type="approval", entity_id=approval.id, issue_id=approval.issue_id,
                  details={"kind": approval.kind, "note": note})
+    db.flush()  # the effect re-reads state through the policy gate; it must see this decision
     effect = EFFECTS.get(approval.kind)
     if effect is not None:
         effect(db, approval, p, approve)

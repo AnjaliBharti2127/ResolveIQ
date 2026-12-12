@@ -155,6 +155,7 @@ class ToolExecution(Base):
     status: Mapped[str] = mapped_column(Text)
     denial_reason: Mapped[str | None] = mapped_column(Text)
     error: Mapped[str | None] = mapped_column(Text)
+    tool_use_id: Mapped[str | None] = mapped_column(Text)
     actor_type: Mapped[str] = mapped_column(Text, server_default="agent")
     actor_id: Mapped[uuid.UUID | None] = _fk("users.id", nullable=True)
     duration_ms: Mapped[int] = mapped_column(Integer, server_default="0")

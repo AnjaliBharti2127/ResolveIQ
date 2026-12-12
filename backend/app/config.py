@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
-    anthropic_timeout_s: float = 90.0
+    anthropic_timeout_s: float = 180.0
     anthropic_max_retries: int = 2
     anthropic_refusal_fallback: bool = True
 

@@ -42,7 +42,7 @@ python -m evals.run --suite live                # needs ANTHROPIC_API_KEY
 
 ## How to change agent behaviour (live-interview cheat sheet)
 - Tone/questions/classification guidance → `agent/prompts.py` (`SYSTEM_PROMPT`).
-- What the model may return → `agent/schemas.py` (`AgentOutcome`); update `apply_outcome` in `graph.py` if you add fields.
+- What the model may return → `agent/schemas.py` (`AgentOutcome`); update `apply()` in `graph.py` if you add fields. What an outcome may change is decided in `apply()` too.
 - Budgets (steps, tool calls, patch attempts, spend) → `config.py` / env.
 - Who may do what → `rbac.py` (HTTP) and `agent/policy.py` (agent tools).
 - Add a graph step → `graph.py` `build_graph()`; add a node and an edge.

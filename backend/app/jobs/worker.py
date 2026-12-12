@@ -26,6 +26,21 @@ WORKER_ID = f"{socket.gethostname()}:{os.getpid()}"
 HANDLERS: dict[str, Callable[[dict, Job], None]] = {}
 
 
+class Deferred(Exception):
+    """Raised by a handler that cannot run yet (e.g. another run holds the issue). Not counted as an attempt."""
+
+    def __init__(self, seconds: int, reason: str):
+        super().__init__(reason)
+        self.seconds = seconds
+
+
+def heartbeat(job_id) -> None:
+    """Extend the lease of a long-running job so no other worker reclaims it while it is alive."""
+    with session_scope() as db:
+        db.execute(text("UPDATE jobs SET locked_until = now() + make_interval(secs => :s), updated_at = now() "
+                        "WHERE id = :id AND status = 'running'"), {"s": get_settings().job_lease_s, "id": job_id})
+
+
 def handler(kind: str):
     def deco(fn):
         HANDLERS[kind] = fn
@@ -35,6 +50,7 @@ def handler(kind: str):
 
 def _load_handlers() -> None:
     # Import modules that register handlers. Kept lazy to avoid import cycles at app start.
+    import app.agent.effects  # noqa: F401
     import app.agent.runner  # noqa: F401
     import app.agent.prd  # noqa: F401
 
@@ -58,13 +74,15 @@ def claim_one(db: Session) -> Job | None:
 
 def execute(job_id, kind: str, payload: dict) -> None:
     fn = HANDLERS.get(kind)
-    status, error = "succeeded", None
+    status, error, defer = "succeeded", None, None
     try:
         if fn is None:
             raise RuntimeError(f"No handler registered for job kind {kind!r}")
         with session_scope() as db:
             job = db.get(Job, job_id)
         fn(payload, job)
+    except Deferred as exc:
+        defer = exc
     except Exception as exc:  # recorded on the job row and logged, never swallowed
         status, error = "failed", f"{exc.__class__.__name__}: {exc}\n{traceback.format_exc(limit=5)}"
         log.exception("job_failed", extra={"job_id": str(job_id), "kind": kind})
@@ -72,7 +90,11 @@ def execute(job_id, kind: str, payload: dict) -> None:
         job = db.get(Job, job_id, with_for_update=True)
         job.updated_at = datetime.now(UTC)
         job.locked_by = job.locked_until = None
-        if status == "succeeded":
+        if defer is not None:
+            job.status, job.attempts = "queued", job.attempts - 1
+            job.run_at = datetime.now(UTC) + timedelta(seconds=defer.seconds)
+            job.last_error = f"deferred: {defer}"
+        elif status == "succeeded":
             job.status, job.last_error = "succeeded", None
         elif job.attempts >= job.max_attempts:
             job.status, job.last_error = "dead", error

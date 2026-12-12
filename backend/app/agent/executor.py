@@ -37,11 +37,35 @@ def _jsonable(output):
     return json.loads(text)
 
 
-def execute(ctx: ToolContext, name: str, raw_input, budget: policy.Budget) -> CallOutcome:
+def _replay(ctx: ToolContext, record: ToolExecution, budget: policy.Budget) -> CallOutcome:
+    """Rebuild the outcome of a call that already ran (the run resumed from an earlier checkpoint)."""
+    if record.status == "denied":
+        rule, _, reason = (record.denial_reason or "").partition("] ")
+        return CallOutcome(json.dumps({"denied": True, "rule": rule.strip("["), "reason": reason}), True, "denied",
+                           None, str(record.id))
+    budget.tool_calls += 1
+    ctx.executed_calls.add(policy.canonical(record.tool_name, record.input))
+    if record.status != "succeeded":
+        return CallOutcome(json.dumps({"error": record.error, "status": record.status}), True, record.status, None,
+                           str(record.id))
+    ev = ctx.db.scalar(select(Evidence).where(Evidence.tool_execution_id == record.id))
+    summary = ev.summary if ev else ""
+    payload = {"evidence_id": ev.ref if ev else None, "summary": summary, "result": record.output}
+    return CallOutcome(json.dumps(payload, default=str), False, "succeeded", ev.ref if ev else None, str(record.id))
+
+
+def execute(ctx: ToolContext, name: str, raw_input, budget: policy.Budget, tool_use_id: str | None = None) -> CallOutcome:
+    if tool_use_id and ctx.run_id:
+        done = ctx.db.scalar(select(ToolExecution).where(ToolExecution.run_id == ctx.run_id,
+                                                         ToolExecution.tool_use_id == tool_use_id))
+        if done is not None:
+            log.info("tool_replayed", extra={"tool": name, "tool_use_id": tool_use_id})
+            return _replay(ctx, done, budget)
     started = time.perf_counter()
     decision = policy.authorize(ctx, name, raw_input, budget)
     record = ToolExecution(org_id=ctx.org_id, issue_id=ctx.issue.id, run_id=ctx.run_id, tool_name=name,
                            input=raw_input if isinstance(raw_input, dict) else {"raw": str(raw_input)},
+                           tool_use_id=tool_use_id,
                            actor_type=ctx.actor_type, actor_id=ctx.actor_id if ctx.actor_type == "user" else None)
     if not decision.allowed:
         record.status, record.denial_reason = "denied", f"[{decision.rule}] {decision.reason}"

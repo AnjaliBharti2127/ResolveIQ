@@ -108,3 +108,20 @@ Each entry: the decision, why, what else was considered, and what it costs us. E
 **Decision.** When a human approves a `create_pull_request` approval, the backend invokes the PR tool itself (through the same policy gate, with the approver as actor) instead of waiting for a new agent run to choose to call it.
 **Why.** A human approved a specific patch. Whether it is carried out should not depend on a non-deterministic model step. The model can still request approval and can still call the tool; the gate treats both paths the same way.
 **Found in.** Plan self-review, before implementation.
+
+### D22 — Strict tools + JSON output format, fresh conversation per run
+**Decision.** Each agent run is a new Claude conversation built from the case file and database. Tools are sent with `strict: true` and `tool_choice: auto`; the final answer is constrained with `output_config.format` (JSON schema generated from `AgentOutcome`) and validated again with pydantic. Effort is configurable (default `medium`), thinking stays adaptive and its content is never stored or shown.
+**Why.** Opus 5.5 rejects forced `tool_choice`, so a "final answer tool" pattern is not available; the output format gives the same guarantee without forcing. A fresh conversation per run keeps context bounded and avoids replaying thinking blocks across runs (preserved-thinking checks). Memory that matters is structured (facts, questions, assumptions, evidence) and testable.
+**Alternatives.** One long transcript per issue (unbounded context, harder to test, thinking-replay constraints); a final "submit_outcome" tool (cannot be forced on this model); free-text parsing (fragile).
+**Found in.** Phase 3 implementation.
+
+### D23 — Tool calls are idempotent across a resume
+**Decision.** Every tool execution stores the model's `tool_use_id` (unique per run). When a resumed run replays a tool node, the executor returns the recorded result for ids it has already executed.
+**Why.** The plan assumed "tools are read-only or idempotent". That is not true for `propose_code_patch` or `escalate_issue`, which create rows. A crash between a committed tool call and the next checkpoint would otherwise duplicate the side effect.
+**Found in.** Phase 3, while writing the crash-recovery test.
+
+### D24 — Deterministic outcome rules and forced handover
+**Decision.** `apply()` decides what an outcome may change (§5.5a in ARCHITECTURE). The agent may only resolve `configuration` issues, never overrides a human classification, and cannot wait for an approval that does not exist. If the model exceeds its step budget, the backend escalates to an engineer itself.
+**Why.** These are consequential state changes. Keeping them outside the model makes them testable and stops a confident but wrong model from closing real bugs.
+**Alternatives.** Trust `next_action` as given (simpler, but the model would effectively authorize status changes).
+
