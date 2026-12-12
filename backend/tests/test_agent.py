@@ -6,12 +6,11 @@ tool executions, evidence, the policy gate, checkpoints, job retries and outcome
 import uuid
 from decimal import Decimal
 
-import pytest
 from sqlalchemy import func, select, text, update
 
 from app.agent import graph as agent_graph
 from app.agent.llm import set_llm_factory
-from app.agent.scripted import ScriptedLLM, classification, final, last_tool_results, raw_text, tool_call
+from app.agent.scripted import classification, final, last_tool_results, raw_text, tool_call
 from app.config import get_settings
 from app.db import session_scope
 from app.jobs.worker import run_pending
@@ -19,18 +18,6 @@ from app.models import (AgentRun, AgentState, Approval, AuditEvent, Classificati
                         KnowledgeDocument, LlmCall, Message, Organization, PatchProposal, ToolExecution)
 from app.services import approvals
 from tests.fixtures.reference_fixes import CORRECT_FIX, CORRECT_FIX_COUNT, NAIVE_FIX, REGRESSION_TEST
-
-
-@pytest.fixture
-def agent():
-    holder = {}
-
-    def use(*script):
-        holder["llm"] = ScriptedLLM(list(script))
-        set_llm_factory(lambda settings: holder["llm"])
-        return holder["llm"]
-    yield use
-    set_llm_factory(None)
 
 
 def drain(n=20):

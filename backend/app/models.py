@@ -263,6 +263,7 @@ class PrdVersion(Base):
     created_by: Mapped[uuid.UUID | None] = _fk("users.id", nullable=True)
     approved_by: Mapped[uuid.UUID | None] = _fk("users.id", nullable=True)
     approved_at: Mapped[datetime | None]
+    job_key: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 

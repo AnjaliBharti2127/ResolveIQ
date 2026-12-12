@@ -125,3 +125,17 @@ Each entry: the decision, why, what else was considered, and what it costs us. E
 **Why.** These are consequential state changes. Keeping them outside the model makes them testable and stops a confident but wrong model from closing real bugs.
 **Alternatives.** Trust `next_action` as given (simpler, but the model would effectively authorize status changes).
 
+### D25 — Tickets are generated deterministically from the approved version
+**Decision.** On PRD sign-off the backend creates one ticket per functional requirement, attaching the acceptance criteria that reference it and the NFRs, with `prd_version` set to the approved version. No model call.
+**Why.** Tickets must trace exactly to what was approved. A model could merge, split or reword requirements, which would break that traceability, and it adds cost and a failure mode at the moment of approval.
+**Alternatives.** Ask the model to plan tickets (richer breakdown, sizing). Could be added later as a suggestion that a human accepts.
+
+### D26 — PRD generation runs as its own job
+**Decision.** `draft_prd` enqueues a `prd_draft` job instead of being a node in the investigation graph; revisions are `prd_revise` jobs. The job key is stored on the version it creates.
+**Why.** A PRD call is long and independent of the investigation loop. As a job it retries on its own, does not hold the issue's run slot, and is idempotent on retry.
+**Found in.** Phase 4 implementation (the plan had a `draft_prd` graph node).
+
+### D27 — Strict-schema conversion must not touch field names
+**Decision.** `strict_schema()` strips unsupported JSON-schema keywords only from schema nodes, never from `properties` maps.
+**Why.** It used to strip any key named `title`, which silently removed the `title` field from the pull-request tool and the PRD output. Found when the PRD schema came out with five properties instead of six; a regression test now checks both schemas.
+

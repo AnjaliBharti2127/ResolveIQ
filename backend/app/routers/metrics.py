@@ -30,6 +30,14 @@ def overview(p: Principal = Depends(principal), db: Session = Depends(get_db)):
             "SELECT count(*) FROM approvals WHERE org_id=:org AND status='pending'"), o).scalar_one(),
         "open_conflicts": db.execute(text(
             "SELECT count(*) FROM conflicts WHERE org_id=:org AND status='open'"), o).scalar_one(),
+        "blocked_tickets": db.execute(text(
+            "SELECT count(*) FROM tickets WHERE org_id=:org AND status='blocked'"), o).scalar_one(),
+        "tickets_by_status": _rows(db, "SELECT status, count(*)::int AS count FROM tickets WHERE org_id=:org "
+                                       "GROUP BY status", **o),
+        "prds_by_status": _rows(db, "SELECT status, count(*)::int AS count FROM prds WHERE org_id=:org GROUP BY status",
+                                **o),
+        "followups_sent": db.execute(text(
+            "SELECT count(*) FROM followups WHERE org_id=:org AND status='sent'"), o).scalar_one(),
         "reopened": db.execute(text(
             "SELECT count(*) FROM issues WHERE org_id=:org AND reopen_count > 0"), o).scalar_one(),
         "agent": _rows(db, """SELECT count(*)::int AS runs,

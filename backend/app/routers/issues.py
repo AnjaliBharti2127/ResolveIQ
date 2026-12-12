@@ -11,6 +11,7 @@ from app.auth import Principal
 from app.db import get_db
 from app.errors import InvalidState, NotFound
 from app.routers.deps import rate_limited_principal as principal
+from app.services import blockers
 from app.services import issues as svc
 from app.services import serializers as ser
 from app.services.jobs import enqueue_agent_run
@@ -131,6 +132,8 @@ def workspace(issue_id: uuid.UUID, p: Principal = Depends(principal), db: Sessio
         "runs": [ser.run(x) for x in rows(m.AgentRun)],
         "followups": [ser.followup(x) for x in rows(m.Followup)],
         "prd": ser.prd(prd) if prd else None,
+        "tickets": [ser.ticket(db, t) for t in rows(m.Ticket)] if p.can("tickets:read") else [],
+        "blockers": blockers.for_issue(db, issue),
     }
 
 

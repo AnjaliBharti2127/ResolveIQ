@@ -95,8 +95,11 @@ def strict_schema(schema: dict) -> dict:
                 node.setdefault("properties", {})
                 node["additionalProperties"] = False
                 node["required"] = list(node["properties"].keys())
-            for v in list(node.values()):
-                walk(v)
+                for prop in node["properties"].values():  # keys here are field names, not keywords
+                    walk(prop)
+            for key, v in node.items():
+                if key != "properties":
+                    walk(v)
         elif isinstance(node, list):
             for v in node:
                 walk(v)

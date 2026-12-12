@@ -114,3 +114,17 @@ def make_issue(api):
         assert r.status_code == 201, r.text
         return r.json()
     return _make
+
+
+@pytest.fixture
+def agent():
+    """Swap Claude for a scripted model: agent(step1, step2, ...) -> the ScriptedLLM (inspect .calls)."""
+    from app.agent.llm import ScriptedLLM, set_llm_factory
+    holder = {}
+
+    def use(*script):
+        holder["llm"] = ScriptedLLM(list(script))
+        set_llm_factory(lambda settings: holder["llm"])
+        return holder["llm"]
+    yield use
+    set_llm_factory(None)

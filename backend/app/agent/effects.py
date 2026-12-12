@@ -7,6 +7,7 @@ from app.agent import executor, policy
 from app.auth import Principal
 from app.config import get_settings
 from app.models import Approval, Evidence, Issue, Message, Organization, PatchProposal
+from app.services import prds  # noqa: F401  (registers the prd_signoff effect)
 from app.services.approvals import register_effect
 from app.services.issues import issue_key
 from app.services.jobs import enqueue_agent_run

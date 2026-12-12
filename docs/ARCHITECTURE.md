@@ -276,18 +276,23 @@ Denied calls are recorded in `tool_executions` with `status = denied`, which is 
 
 ## 6. Product management flow
 
-1. Agent classifies as `new_feature` or `enhancement` and keeps asking *business* questions (problem, affected users, current workflow, success metric) and challenging the proposed solution.
-2. When the case file has enough, `next_action = draft_prd` → a PRD with stable requirement IDs (`FR-1`, `NFR-1`, `AC-1`) and every section from the brief.
-3. Stakeholders comment per requirement (`prd_feedback`). A PM triggers a revision job; the agent produces version *n+1* and a change summary.
-4. **Agreed decisions are protected.** When a version is approved, its requirements become `prd_decisions` (status `agreed`). The guard compares any new version against agreed decisions; a changed/removed agreed requirement is **not applied** — the agreed text is kept and a `conflict` row is opened with both positions and their sources.
-5. Contradictory stakeholder feedback (detected by the model during revision, or by the guard) also opens a conflict. Only a PM/admin can resolve it; the resolution becomes a new agreed decision and an audit event.
-6. PM/admin approves a version (`prd_signoff` approval) → tickets are generated and linked to that exact version.
+Code: `backend/app/agent/prd.py` (generation), `backend/app/services/prds.py` (lifecycle), `backend/app/routers/prds.py`.
+
+1. The agent classifies the request as `new_feature` or `enhancement`, asks business questions (problem, affected users, current workflow, success measure) and challenges a proposed solution before accepting it.
+2. When it chooses `draft_prd`, `apply()` enqueues a `prd_draft` job. The job makes one structured Claude call (schema `PrdDraftOut`) with the conversation, the case file and related knowledge documents (wrapped as `<reference_document>` with version, status and source). The PRD has every section from the brief, stable keys (`FR-n`, `NFR-n`, `AC-n`), measurable metrics with honest baselines ("unknown – to be measured") and open questions with owners. Approval status is tracked on the PRD row, not written by the model.
+3. Stakeholders comment per requirement (`prd_feedback`). A PM queues a revision (`prd_revise`, one per version); the model sees the current version, the agreed requirements and the open feedback with authors and roles, and returns the next version, a change summary, what happened to each piece of feedback, and any conflicts it found.
+4. **Agreed decisions are protected by a deterministic guard.** Approving a version turns its requirements into `prd_decisions` (`agreed`). Every new version, from the model or a person, passes `guard()`: an agreed requirement that was changed or removed is put back verbatim, and a `conflict` is opened with both positions and their sources.
+5. Contradicting stakeholder feedback reported by the model also opens a conflict (`detected_by=agent`). Only a PM/admin can resolve one. Choosing a statement supersedes the old decision, records a new agreed decision (`conflict_resolution`) and creates a new PRD version; every resolution is audited. Sign-off is refused while conflicts are open.
+6. A PM/admin submits the current version for sign-off (`prd_signoff` approval). Approving a version that is no longer current is refused. On approval, engineering tickets are generated deterministically, one per functional requirement with its acceptance criteria and applicable NFRs, linked to that exact version (`prd_version`), and the issue moves to `planned`.
+7. Ticket progress notifies the requester. Dependencies are enforced, a blocked ticket schedules a follow-up, and when every ticket of the approved version is done the issue is resolved and the requester is asked to confirm.
+
+Jobs are idempotent: a PRD version stores the key of the job that produced it, so a retried job does not create a second version (migration 004).
 
 ## 7. Ownership and follow-ups
 
 * `followups` rows are created on state transitions: waiting on requester info (24h), pending approval (24h), resolution awaiting requester validation, blocked ticket.
 * The worker's sweep claims due follow-ups with `FOR UPDATE SKIP LOCKED`, creates in-app notifications, and marks them sent — idempotent by row state.
-* Blockers: pending approvals past SLA, unanswered questions past SLA, tickets whose dependencies are not done, escalations without an owner. Surfaced on the issue and the dashboard.
+* Blockers (`services/blockers.py`): pending approvals (high after 24 h), unanswered agent questions (high after 24 h), open PRD conflicts, blocked tickets, unfinished dependencies, escalations without an owner. Returned in the issue workspace; counts on the dashboard.
 * Requester validation: on `resolved` the requester is asked to confirm. "Not fixed" reopens the issue (`reopen_count++`), appends the reason as a fact, and starts a new agent run.
 
 ## 8. Knowledge and learning

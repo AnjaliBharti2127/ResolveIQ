@@ -321,3 +321,13 @@ def test_sandbox_explorer_endpoints(api):
     assert api.as_("meera").post("/sandbox/tests").status_code == 403
     r = api.as_("arjun").post("/sandbox/tests")
     assert r.status_code == 200 and r.json()["passed"] is True
+
+
+def test_strict_schemas_keep_fields_named_like_keywords():
+    from app.agent.prd import PRD_SCHEMA
+    from app.tools.registry import REGISTRY, load_all
+    load_all()
+    pr = REGISTRY["create_github_pull_request"].anthropic_schema()["input_schema"]
+    assert set(pr["properties"]) == {"patch_id", "title", "body"} and set(pr["required"]) == set(pr["properties"])
+    assert "title" in PRD_SCHEMA["properties"] and "title" in PRD_SCHEMA["required"]
+    assert "title" not in pr["properties"]["title"]  # the keyword is still stripped from the field's schema
