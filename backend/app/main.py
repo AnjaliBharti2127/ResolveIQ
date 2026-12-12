@@ -17,6 +17,8 @@ log = logging.getLogger("resolveiq")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    from app.tools.sandbox_tools import ensure_sandbox_data
+    ensure_sandbox_data()
     stop = threading.Event()
     worker_thread = None
     if settings.worker_enabled and settings.environment != "test":

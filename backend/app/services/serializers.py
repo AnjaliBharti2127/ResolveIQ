@@ -68,7 +68,8 @@ def run(x: m.AgentRun) -> dict:
 
 
 def patch(x: m.PatchProposal) -> dict:
-    return {"id": str(x.id), "attempt": x.attempt, "root_cause": x.root_cause, "edits": x.edits, "diff": x.diff,
+    return {"id": str(x.id), "attempt": x.attempt, "purpose": x.purpose, "evidence_refs": x.evidence_refs,
+            "root_cause": x.root_cause, "edits": x.edits, "diff": x.diff,
             "status": x.status, "test_result": x.test_result, "pr_url": x.pr_url,
             "created_at": _iso(x.created_at), "updated_at": _iso(x.updated_at)}
 

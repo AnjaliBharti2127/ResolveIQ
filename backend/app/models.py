@@ -204,6 +204,8 @@ class PatchProposal(Base):
     issue_id: Mapped[uuid.UUID] = _fk("issues.id")
     run_id: Mapped[uuid.UUID | None] = _fk("agent_runs.id", nullable=True)
     attempt: Mapped[int] = mapped_column(Integer)
+    purpose: Mapped[str] = mapped_column(Text, server_default="fix")
+    evidence_refs: Mapped[list] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     root_cause: Mapped[str] = mapped_column(Text)
     edits: Mapped[list] = mapped_column(JSONB)
     diff: Mapped[str] = mapped_column(Text)

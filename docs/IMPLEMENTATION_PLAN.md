@@ -132,7 +132,7 @@ Status legend: ✅ done and tested · 🟡 partial · ⬜ not started. Updated a
 |---|---|---|
 | 0 | Planning docs (CLAUDE.md, ARCHITECTURE, IMPLEMENTATION_PLAN, DECISION_LOG, TRACEABILITY) | ✅ |
 | 1 | Foundation: schema (21 tables, RLS, append-only audit), migrations, seed, Supabase/dev JWT auth, RBAC, org isolation, issues/conversation/classification/approvals/knowledge/notifications/follow-ups/jobs/audit/metrics APIs, error envelope, JSON logs, health — 36 tests. PRD/ticket/sandbox HTTP endpoints are placeholders until phases 2 and 4. | ✅ |
-| 2 | Sandbox + tools | ⬜ |
+| 2 | Sandbox + tools | ✅ CollectionOps app with 2 documented defects + compliance rule, netns/rlimit runner, 13 tools, policy gate, executor, sandbox explorer API |
 | 3 | Agent core | ⬜ |
 | 4 | PM + ownership | ⬜ |
 | 5 | Frontend | ⬜ |

@@ -9,7 +9,7 @@ Read `docs/ARCHITECTURE.md` before changing anything structural. Decisions and t
 - `backend/app/agent/` the agent: `graph.py` (LangGraph), `policy.py` (deterministic gate), `prompts.py`, `schemas.py`, `case_file.py`, `prd.py`
 - `backend/app/tools/` the 13 agent tools
 - `sandbox/collectionops/` sample business app with documented defects (`DEFECTS.md`)
-- `sandbox/runner/` isolated patch + pytest execution
+- `sandbox/sandbox_runner/` isolated patch + pytest execution
 - `frontend/` React + Vite + TS + Tailwind + hand-written shadcn/ui
 - `evals/` evaluation cases, runner, stored results
 
