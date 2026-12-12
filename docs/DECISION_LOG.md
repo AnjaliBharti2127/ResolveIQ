@@ -1,0 +1,110 @@
+# Decision Log
+
+Each entry: the decision, why, what else was considered, and what it costs us. Entries are appended as the build progresses; later revisions reference the original entry rather than rewriting it.
+
+---
+
+### D1 — One backend service plus a separate sandbox runner
+**Decision.** API, agent orchestration and the job worker run in one FastAPI process. Only the execution of patched code is split into a separate runner.
+**Why.** A 7-day build and a single Render instance. Splitting the agent into its own service would add a network hop, a second deploy and distributed failure modes without a user-visible benefit. Untrusted code execution is the one place where a process/container boundary buys real security, so that is where the boundary goes.
+**Alternatives.** Microservices (agent, PRD, knowledge services) — rejected as ceremony. Celery + Redis workers — rejected, see D9.
+**Cost.** Agent runs share CPU with the API. Acceptable at demo scale; the job queue makes moving the worker to its own process a config change (`WORKER_ENABLED`).
+
+### D2 — Case-file memory instead of replaying the LLM transcript
+**Decision.** Each run builds one prompt from a structured case file (facts, open/answered questions, assumptions, evidence index, classification history, last N messages) rather than replaying every prior API exchange.
+**Why.** (a) Bounded context and cost regardless of conversation length. (b) Memory becomes inspectable and editable — the UI shows exactly what the agent "knows". (c) Redundant-question avoidance becomes checkable: answered questions are explicit. (d) Avoids carrying model-bound thinking blocks across runs, which current Claude models validate against the original conversation.
+**Alternatives.** Full transcript replay (simple, but grows unbounded and hides state); vector memory of messages (fuzzy recall of what was asked is exactly the wrong property for "don't ask twice").
+**Cost.** The model may lose nuance not captured as a fact. Mitigated by always including the last N raw messages.
+
+### D3 — LangGraph checkpoints per run, domain tables as the record
+**Decision.** LangGraph's `PostgresSaver` checkpoints in-flight runs (`thread_id = run_id`). Durable business state lives in normal tables.
+**Why.** Checkpoints are an opaque serialisation optimised for resumption, not for queries or audit. Using them as the system of record would make the UI, metrics and audit depend on LangGraph internals.
+**Alternatives.** Thread per issue with the case file inside the checkpoint — rejected: unqueryable, and a LangGraph upgrade could strand history. No checkpointer — rejected: the brief requires recovery of interrupted work.
+**Cost.** Two persistence mechanisms. They have different jobs and the boundary is documented.
+
+### D4 — Native tool use with strict schemas + JSON output format for the final outcome
+**Decision.** Tools are declared with `strict: true` JSON schemas; the final turn is constrained with `output_config.format` and re-validated with pydantic.
+**Why.** Native tool calls give the model a natural way to gather evidence step by step. The structured outcome gives the backend a contract to validate. Forced `tool_choice` is unavailable on the current Opus model, so a forced "decide" tool was not an option.
+**Alternatives.** A single JSON "plan" listing tool calls (no interleaving of evidence and reasoning); free-text parsing (fragile).
+**Cost.** Two schemas to maintain (tool inputs, outcome). Both live in `agent/schemas.py` and `tools/registry.py`.
+
+### D5 — Deterministic policy gate between model and tools
+**Decision.** Every tool call passes `policy.authorize()` — known tool, schema, capability, delegation, approval binding, budget, loop guard.
+**Why.** Prompt-level instructions are not a security boundary; prompt injection via retrieved documents is realistic. The gate makes "the model asked for it" irrelevant to whether it happens.
+**Cost.** Some legitimate model ideas are denied; denials are returned to the model with reasons so it can adapt, and are logged for evaluation.
+
+### D6 — Plain SQL migrations with a tiny runner
+**Decision.** Numbered `.sql` files applied by `scripts/migrate.py`, tracked in `schema_migrations`.
+**Why.** The same files can be pasted into the Supabase SQL editor, reviewed by anyone who reads SQL, and include RLS/trigger/extension statements that ORMs handle awkwardly.
+**Alternatives.** Alembic autogenerate — rejected: autogenerate misses pgvector types, RLS and triggers, and adds a second source of truth anyway.
+**Cost.** ORM models must mirror the SQL. A schema-drift test compares ORM metadata to the migrated database.
+
+### D7 — Synchronous SQLAlchemy + background job worker
+**Decision.** Sync SQLAlchemy sessions; FastAPI runs sync endpoints in its threadpool. Long agent work runs in the job worker, not in requests.
+**Why.** Agent runs take 10–90 s. Holding HTTP requests that long breaks on proxies and gives no recovery. Sync code is easier to read and debug; there is no throughput reason for async at this scale.
+**Alternatives.** Async SQLAlchemy end-to-end; running the agent inline in the request.
+**Cost.** The UI polls for progress (D20).
+
+### D8 — Local feature-hashing embeddings in pgvector
+**Decision.** A 256-dimension signed feature-hashing embedder over words and bigrams, stored in `vector(256)` columns, queried with cosine distance.
+**Why.** Claude has no embeddings endpoint; adding a second paid provider adds a key, cost and network dependency that the demo environment cannot reach. Hashing is deterministic (testable), free and good enough for duplicate detection when wording overlaps.
+**Alternatives.** Voyage/OpenAI embeddings (true semantic similarity), sentence-transformers locally (heavy image, model download at build).
+**Cost.** **It is lexical, not semantic.** "Dialer is slow" and "calls take forever to connect" will not match well. This is documented in KNOWN_LIMITATIONS; the `embeddings.py` interface allows swapping a real model without schema change beyond dimension.
+
+### D9 — Postgres as the job queue
+**Decision.** A `jobs` table with `FOR UPDATE SKIP LOCKED` claiming, leases, attempts, backoff and a unique `idempotency_key`.
+**Why.** Durable, transactional with the rest of the data, no extra infrastructure. Interrupted jobs are recovered when their lease expires.
+**Alternatives.** Celery/RQ + Redis (another service, another failure mode), APScheduler in-memory (lost on restart — fails the brief).
+**Cost.** Polling latency (~1 s). Render free tier sleeps, so scheduled follow-ups can be late; a protected `/internal/jobs/tick` endpoint lets an external cron wake it.
+
+### D10 — Patches as search/replace edits, not unified diffs
+**Decision.** `propose_code_patch` takes `{path, find, replace}` edits; `find` must match exactly once. The unified diff is generated by us for display and PRs.
+**Why.** Models produce subtly malformed unified diffs (line counts, context). Exact-match edits either apply or fail with a clear reason.
+**Cost.** Large refactors are awkward. Out of scope for this agent.
+
+### D11 — Read-only DB access enforced by SQLite's authorizer
+**Decision.** The CollectionOps database is opened `?mode=ro`, `PRAGMA query_only=ON`, and an authorizer callback permits only SELECT/READ on allowlisted tables and columns (customer phone numbers are not readable).
+**Why.** SQL keyword filtering is bypassable. The authorizer is evaluated by the engine for every operation of the compiled statement.
+**Cost.** The sandbox uses SQLite, not Postgres. Equivalent production control would be a read-only DB role plus column privileges.
+
+### D12 — App-level tenant scoping + RLS deny-all
+**Decision.** The backend scopes every query by `org_id`. RLS is enabled on every table with no permissive policies.
+**Why.** The backend connects with a privileged role (RLS bypassed), so app-level scoping is the real control. RLS deny-all closes the side door of Supabase's auto-generated REST API, which would otherwise expose tables to anyone holding the public anon key.
+**Alternatives.** Per-request `SET ROLE authenticated` + JWT claims for RLS policies — stronger defense in depth, but doubles the authorization logic. Noted as future work.
+
+### D13 — Roles stored in the database, not in JWT claims
+**Why.** Role changes take effect immediately; no custom Supabase auth hooks needed; the frontend cannot influence its role.
+
+### D14 — Dev auth mode, refused in production
+**Decision.** `AUTH_MODE=dev` lets local users obtain a backend-signed HS256 token for a seeded user. Startup fails if `AUTH_MODE=dev` and `ENVIRONMENT=production`.
+**Why.** Allows end-to-end local runs and tests without a Supabase project, without a code path that could be accidentally exposed.
+
+### D15 — Default model and cost posture
+**Decision.** `claude-opus-5-5`, effort `medium`, configurable by env (`ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`). Server-side refusal fallback enabled.
+**Why.** Classification and investigation quality is the product; the per-org daily spend cap bounds cost. Cost is estimated per call from published per-token prices kept in `agent/llm.py`.
+**Cost.** Estimated cost is an estimate (does not model fallback repricing).
+
+### D16 — Separate deterministic tests from live LLM evaluation
+**Decision.** Deterministic tests use a *scripted model* (a test double that replays a fixed sequence of model responses) to exercise the real graph, gate, tools, runner and persistence. Live evaluations call Claude and are scored by rubric; when no API key is available they are recorded as `not_executed`, never as passed.
+**Why.** Software correctness (does the gate block X, does recovery work) must be reproducible and free; model behaviour (does it ask the right question) can only be measured live.
+**Cost.** The scripted model can hide prompt problems; that is what the live suite is for.
+
+### D17 — GitHub PR through the REST API, never merge
+**Decision.** Create branch → commit changed files via the contents API → open PR. The token is a fine-grained PAT scoped to one repository with `contents:write` and `pull_requests:write`. No merge endpoint is called anywhere.
+
+### D18 — Polling for run progress instead of WebSockets/SSE
+**Why.** Works through every proxy and on Render's free tier, trivially recoverable after reconnect, and the run's events are already rows in the DB. 2-second polling while a run is active only.
+
+### D19 — Hand-written shadcn/ui components
+**Decision.** The shadcn components used are written into `frontend/src/components/ui` by hand (shadcn is copy-in source by design) on top of Radix primitives.
+**Why.** The shadcn CLI fetches from a registry host not reachable from the build environment. The result is the same code ownership model.
+
+### D20 — Sandbox isolation levels
+**Decision.** The runner executes pytest with a scrubbed environment, rlimits (CPU, memory, file size, processes), wall-clock timeout, and a fresh network namespace (`unshare -rn`) when the kernel allows it. If network isolation is unavailable, the runner refuses unless `SANDBOX_ALLOW_NO_NETNS=true` is set *and* the runner holds no secrets (the separate-service deployment). The API service in production never executes patched code itself (`SANDBOX_MODE=local` is refused in production).
+**Alternatives.** Docker-in-Docker / Firecracker per test run — not available on Render; gVisor — not available.
+**Cost.** On Render, the runner service has outbound network. It holds no credentials and only a copy of the sample app, which bounds the damage. Documented in KNOWN_LIMITATIONS.
+
+### D21 — Approved actions execute deterministically
+**Decision.** When a human approves a `create_pull_request` approval, the backend invokes the PR tool itself (through the same policy gate, with the approver as actor) instead of waiting for a new agent run to choose to call it.
+**Why.** A human approved a specific patch. Whether it is carried out should not depend on a non-deterministic model step. The model can still request approval and can still call the tool; the gate treats both paths the same way.
+**Found in.** Plan self-review, before implementation.
