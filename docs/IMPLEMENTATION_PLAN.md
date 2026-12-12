@@ -131,7 +131,7 @@ Status legend: ✅ done and tested · 🟡 partial · ⬜ not started. Updated a
 | Phase | Item | Status |
 |---|---|---|
 | 0 | Planning docs (CLAUDE.md, ARCHITECTURE, IMPLEMENTATION_PLAN, DECISION_LOG, TRACEABILITY) | ✅ |
-| 1 | Foundation | ⬜ |
+| 1 | Foundation: schema (21 tables, RLS, append-only audit), migrations, seed, Supabase/dev JWT auth, RBAC, org isolation, issues/conversation/classification/approvals/knowledge/notifications/follow-ups/jobs/audit/metrics APIs, error envelope, JSON logs, health — 36 tests. PRD/ticket/sandbox HTTP endpoints are placeholders until phases 2 and 4. | ✅ |
 | 2 | Sandbox + tools | ⬜ |
 | 3 | Agent core | ⬜ |
 | 4 | PM + ownership | ⬜ |

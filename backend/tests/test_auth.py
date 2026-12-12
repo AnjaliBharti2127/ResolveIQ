@@ -1,0 +1,87 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from app import auth
+from app.config import Settings, get_settings
+
+
+def test_missing_and_malformed_tokens_are_rejected(client):
+    r = client.get("/api/v1/me")
+    assert r.status_code == 401 and r.json()["error"]["code"] == "unauthorized"
+    r = client.get("/api/v1/me", headers={"Authorization": "Bearer not-a-jwt"})
+    assert r.status_code == 401
+
+
+def test_expired_and_wrong_signature_tokens_are_rejected(client):
+    s = get_settings()
+    base = {"sub": str(uuid.uuid4()), "aud": "authenticated", "iss": auth.DEV_ISSUER}
+    expired = jwt.encode({**base, "exp": datetime.now(UTC) - timedelta(minutes=1)}, s.dev_jwt_secret, algorithm="HS256")
+    r = client.get("/api/v1/me", headers={"Authorization": f"Bearer {expired}"})
+    assert r.status_code == 401 and "expired" in r.json()["error"]["message"].lower()
+    forged = jwt.encode({**base, "exp": datetime.now(UTC) + timedelta(hours=1)}, "x" * 40, algorithm="HS256")
+    assert client.get("/api/v1/me", headers={"Authorization": f"Bearer {forged}"}).status_code == 401
+
+
+def test_valid_token_for_unknown_user_is_provisioned_but_not_a_member(client):
+    s = get_settings()
+    claims = {"sub": str(uuid.uuid4()), "email": f"new-{uuid.uuid4().hex[:6]}@example.com", "aud": "authenticated",
+              "iss": auth.DEV_ISSUER, "exp": datetime.now(UTC) + timedelta(hours=1)}
+    token = jwt.encode(claims, s.dev_jwt_secret, algorithm="HS256")
+    r = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "not_a_member"
+
+
+def test_supabase_hs256_verification(monkeypatch):
+    monkeypatch.setattr(auth, "get_settings", lambda: Settings(auth_mode="supabase", supabase_jwt_secret="s" * 40))
+    good = jwt.encode({"sub": "u1", "aud": "authenticated", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+                      "s" * 40, algorithm="HS256")
+    assert auth.verify_token(good)["sub"] == "u1"
+    wrong_aud = jwt.encode({"sub": "u1", "aud": "anon", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+                           "s" * 40, algorithm="HS256")
+    with pytest.raises(auth.Unauthorized):
+        auth.verify_token(wrong_aud)
+
+
+def test_supabase_jwks_verification(monkeypatch):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    monkeypatch.setattr(auth, "get_settings", lambda: Settings(auth_mode="supabase", supabase_url="https://x.supabase.co"))
+
+    class FakeJwks:
+        def get_signing_key_from_jwt(self, token):
+            return type("K", (), {"key": key.public_key()})()
+    monkeypatch.setattr(auth, "_jwks_client", lambda url: FakeJwks())
+    token = jwt.encode({"sub": "u2", "aud": "authenticated", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+                       key, algorithm="RS256")
+    assert auth.verify_token(token)["sub"] == "u2"
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    bad = jwt.encode({"sub": "u2", "aud": "authenticated", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+                     other, algorithm="RS256")
+    with pytest.raises(auth.Unauthorized):
+        auth.verify_token(bad)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"auth_mode": "dev"},
+    {"auth_mode": "supabase", "supabase_url": "https://x.supabase.co", "sandbox_mode": "local"},
+    {"auth_mode": "supabase", "supabase_url": "https://x.supabase.co", "sandbox_mode": "disabled", "cors_origins": ["*"]},
+])
+def test_production_refuses_unsafe_configuration(overrides):
+    with pytest.raises(ValueError):
+        Settings(environment="production", **overrides)
+
+
+def test_production_accepts_safe_configuration():
+    s = Settings(environment="production", auth_mode="supabase", supabase_url="https://x.supabase.co",
+                 sandbox_mode="disabled", cors_origins=["https://app.example.com"])
+    assert s.environment == "production"
+
+
+def test_dev_login_disabled_outside_dev_mode(client, monkeypatch):
+    from app.routers import system
+    monkeypatch.setattr(system, "get_settings", lambda: Settings(auth_mode="supabase", supabase_jwt_secret="s" * 40))
+    r = client.post("/api/v1/auth/dev-login", json={"email": "sam@demo.resolveiq.dev"})
+    assert r.status_code == 403
