@@ -12,7 +12,7 @@ class, budgets, approvals) before it runs. The outcome rules that change an issu
 prompt.
 
 **Status, honestly:**
-- Built and tested: the backend (103 tests), frontend (41 tests) and a deterministic evaluation (40/40 cases passed).
+- Built and tested: the backend (104 tests), frontend (41 tests) and a deterministic evaluation (40/40 cases passed).
 - Not yet measured: the agent's judgement with real Claude. The build environment had no route to the Claude
   API, so the 11 live evaluation cases are recorded as *not executed*.
 - Not yet deployed. The deployment config has only been built and smoke-tested locally.
@@ -69,7 +69,7 @@ Without `ANTHROPIC_API_KEY` everything except the agent works. Filing an issue t
 ## Tests and evaluation
 
 ```bash
-cd backend && pytest -q                               # 103 tests, against a real Postgres (resolveiq_test)
+cd backend && pytest -q                               # 104 tests, against a real Postgres (resolveiq_test)
 ```
 
 ```bash

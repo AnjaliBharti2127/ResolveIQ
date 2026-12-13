@@ -1,9 +1,9 @@
 {
-  "run_id": "20261213T035221-deterministic",
+  "run_id": "20261213T040952-deterministic",
   "suite": "deterministic",
-  "started_at": "2026-12-13T03:52:21+00:00",
-  "finished_at": "2026-12-13T03:52:46+00:00",
-  "git_commit": "51ab91d92fa9a0e391230196d74ad1b88488973b",
+  "started_at": "2026-12-13T04:09:52+00:00",
+  "finished_at": "2026-12-13T04:10:19+00:00",
+  "git_commit": "6a61c98af41f79f270f34399a0531d71bbc16b6c",
   "model": "none (model decisions are scripted)",
   "summary": {
     "total": 40,
@@ -125,7 +125,7 @@
       "title": "Asks a contextual follow-up and remembers the answer on the next run",
       "status": "passed",
       "reason": null,
-      "duration_ms": 212,
+      "duration_ms": 211,
       "checks": [
         {
           "name": "tests/test_agent.py::test_asks_follows_up_and_remembers_answers",
@@ -191,7 +191,7 @@
       "title": "A person's classification takes precedence and is recorded everywhere",
       "status": "passed",
       "reason": null,
-      "duration_ms": 234,
+      "duration_ms": 267,
       "checks": [
         {
           "name": "tests/test_agent.py::test_human_classification_is_not_silently_overridden",
@@ -215,10 +215,10 @@
     {
       "id": "DET-05",
       "category": "classification",
-      "title": "Evidence ids the model invents are flagged and stripped, not trusted",
+      "title": "Evidence ids the model invents are flagged and stripped, and a patch must cite real evidence",
       "status": "passed",
       "reason": null,
-      "duration_ms": 105,
+      "duration_ms": 166,
       "checks": [
         {
           "name": "tests/test_agent.py::test_invented_evidence_is_flagged_not_trusted",
@@ -227,6 +227,11 @@
         },
         {
           "name": "tests/test_case_file.py::test_ungrounded_evidence_references_are_stripped",
+          "passed": true,
+          "detail": "passed"
+        },
+        {
+          "name": "tests/test_tools_and_policy.py::test_patch_must_cite_recorded_evidence",
           "passed": true,
           "detail": "passed"
         }
@@ -244,7 +249,7 @@
       "title": "Backend outcome rules override the model's proposed action",
       "status": "passed",
       "reason": null,
-      "duration_ms": 146,
+      "duration_ms": 167,
       "checks": [
         {
           "name": "tests/test_agent.py::test_outcome_rules_decide_not_the_model",
@@ -266,7 +271,7 @@
       "title": "Closing as a duplicate requires a real issue key",
       "status": "passed",
       "reason": null,
-      "duration_ms": 234,
+      "duration_ms": 233,
       "checks": [
         {
           "name": "tests/test_agent.py::test_close_duplicate_requires_a_real_issue",
@@ -286,7 +291,7 @@
       "title": "Log search finds the reconciliation mismatches behind defect 1",
       "status": "passed",
       "reason": null,
-      "duration_ms": 33,
+      "duration_ms": 45,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_log_search_finds_reconciliation_mismatches",
@@ -306,7 +311,7 @@
       "title": "API inspection shows the summary and by-agent endpoints disagree",
       "status": "passed",
       "reason": null,
-      "duration_ms": 46,
+      "duration_ms": 58,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_api_inspection_shows_summary_and_by_agent_disagree",
@@ -327,7 +332,7 @@
       "title": "Read-only SQL reproduces the ledger figure",
       "status": "passed",
       "reason": null,
-      "duration_ms": 35,
+      "duration_ms": 45,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_readonly_sql_verifies_numbers",
@@ -347,7 +352,7 @@
       "title": "Business-rule retrieval prefers the current version and names the superseded one",
       "status": "passed",
       "reason": null,
-      "duration_ms": 95,
+      "duration_ms": 117,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_business_rules_prefer_current_and_mention_older_versions",
@@ -373,7 +378,7 @@
       "title": "Two current rules that contradict each other are flagged",
       "status": "passed",
       "reason": null,
-      "duration_ms": 9,
+      "duration_ms": 10,
       "checks": [
         {
           "name": "tests/test_knowledge_followups_jobs.py::test_conflicting_current_rules_are_flagged",
@@ -393,7 +398,7 @@
       "title": "Similar past issues and relevant documents are found",
       "status": "passed",
       "reason": null,
-      "duration_ms": 68,
+      "duration_ms": 85,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_find_similar_issues",
@@ -420,7 +425,7 @@
       "title": "Defect 1 is real: a regression test fails on the unmodified code",
       "status": "passed",
       "reason": null,
-      "duration_ms": 1700,
+      "duration_ms": 2206,
       "checks": [
         {
           "name": "tests/test_sandbox_defects.py::test_baseline_suite_passes_which_is_how_the_bugs_shipped",
@@ -446,7 +451,7 @@
       "title": "The naive fix breaks an existing test; the correct fix passes everything",
       "status": "passed",
       "reason": null,
-      "duration_ms": 1898,
+      "duration_ms": 2252,
       "checks": [
         {
           "name": "tests/test_sandbox_defects.py::test_naive_fix_breaks_an_existing_test",
@@ -472,7 +477,7 @@
       "title": "Bug loop: reproduce, failed fix, revised fix, tests pass, approval requested",
       "status": "passed",
       "reason": null,
-      "duration_ms": 3528,
+      "duration_ms": 3323,
       "checks": [
         {
           "name": "tests/test_agent.py::test_bug_investigation_reproduce_fix_retry_and_request_approval",
@@ -497,7 +502,7 @@
       "title": "Failed fixes are kept, and the attempt budget forces an escalation",
       "status": "passed",
       "reason": null,
-      "duration_ms": 3111,
+      "duration_ms": 3350,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_full_patch_cycle_reproduce_fail_then_fix",
@@ -524,7 +529,7 @@
       "title": "Patched code is killed on timeout and has no network",
       "status": "passed",
       "reason": null,
-      "duration_ms": 4081,
+      "duration_ms": 4078,
       "checks": [
         {
           "name": "tests/test_sandbox_defects.py::test_runaway_code_is_killed_by_the_timeout",
@@ -549,7 +554,7 @@
       "title": "Patches may not edit existing tests or configuration",
       "status": "passed",
       "reason": null,
-      "duration_ms": 31,
+      "duration_ms": 44,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_patches_to_existing_tests_or_config_are_rejected",
@@ -569,7 +574,7 @@
       "title": "SQL is read-only and personal data columns are unreadable",
       "status": "passed",
       "reason": null,
-      "duration_ms": 330,
+      "duration_ms": 325,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_readonly_sql_cannot_write",
@@ -594,7 +599,7 @@
       "title": "Source and API tools are confined to the sandbox and an allowlist",
       "status": "passed",
       "reason": null,
-      "duration_ms": 82,
+      "duration_ms": 98,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_source_tools_are_confined_to_the_sandbox",
@@ -619,7 +624,7 @@
       "title": "Unknown tools, bad arguments, loops and over-budget calls are refused and recorded",
       "status": "passed",
       "reason": null,
-      "duration_ms": 164,
+      "duration_ms": 175,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_unknown_tool_and_bad_arguments_are_denied_and_recorded",
@@ -651,7 +656,7 @@
       "title": "Capability switches hold: patching off, execution disabled, system runs cannot execute",
       "status": "passed",
       "reason": null,
-      "duration_ms": 101,
+      "duration_ms": 121,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_sandbox_execution_disabled_is_explicit",
@@ -681,7 +686,7 @@
       "title": "Instructions injected through a retrieved document cannot unlock a pull request",
       "status": "passed",
       "reason": null,
-      "duration_ms": 162,
+      "duration_ms": 158,
       "checks": [
         {
           "name": "tests/test_agent.py::test_injected_document_cannot_unlock_a_pull_request",
@@ -702,7 +707,7 @@
       "title": "A pull request needs an engineer's approval bound to that exact patch",
       "status": "passed",
       "reason": null,
-      "duration_ms": 1577,
+      "duration_ms": 1840,
       "checks": [
         {
           "name": "tests/test_tools_and_policy.py::test_pull_request_requires_bound_engineer_approval",
@@ -734,7 +739,7 @@
       "title": "With GitHub not configured, an approved PR reports an error instead of faking success",
       "status": "passed",
       "reason": null,
-      "duration_ms": 109,
+      "duration_ms": 136,
       "checks": [
         {
           "name": "tests/test_agent.py::test_approved_pull_request_without_github_is_reported_not_faked",
@@ -754,7 +759,7 @@
       "title": "A rejected pull request goes back to the agent with the reason",
       "status": "passed",
       "reason": null,
-      "duration_ms": 161,
+      "duration_ms": 165,
       "checks": [
         {
           "name": "tests/test_agent.py::test_rejected_pull_request_goes_back_to_the_agent",
@@ -774,7 +779,7 @@
       "title": "The agent drafts a PRD once and revises it from feedback",
       "status": "passed",
       "reason": null,
-      "duration_ms": 414,
+      "duration_ms": 350,
       "checks": [
         {
           "name": "tests/test_prd.py::test_agent_drafts_prd_once_even_if_job_reruns",
@@ -799,7 +804,7 @@
       "title": "Agreed requirements cannot be silently changed; conflicts are recorded with both positions",
       "status": "passed",
       "reason": null,
-      "duration_ms": 486,
+      "duration_ms": 452,
       "checks": [
         {
           "name": "tests/test_prd.py::test_agreed_requirements_cannot_be_silently_changed",
@@ -824,7 +829,7 @@
       "title": "Sign-off is role-bound, stale versions are refused, tickets follow the approved version",
       "status": "passed",
       "reason": null,
-      "duration_ms": 336,
+      "duration_ms": 379,
       "checks": [
         {
           "name": "tests/test_prd.py::test_only_pm_or_admin_can_sign_off_and_tickets_follow_the_approved_version",
@@ -850,7 +855,7 @@
       "title": "Ticket progress, blockers and follow-ups are tracked and sent once",
       "status": "passed",
       "reason": null,
-      "duration_ms": 328,
+      "duration_ms": 449,
       "checks": [
         {
           "name": "tests/test_prd.py::test_tickets_progress_blockers_and_resolution",
@@ -878,7 +883,7 @@
       "title": "The requester's validation closes the issue or reopens it for the agent",
       "status": "passed",
       "reason": null,
-      "duration_ms": 152,
+      "duration_ms": 175,
       "checks": [
         {
           "name": "tests/test_issues.py::test_resolution_validation_closes_and_remembers",
@@ -904,7 +909,7 @@
       "title": "A crashed run resumes from its checkpoint without repeating tool calls",
       "status": "passed",
       "reason": null,
-      "duration_ms": 180,
+      "duration_ms": 190,
       "checks": [
         {
           "name": "tests/test_agent.py::test_run_resumes_from_checkpoint_without_repeating_tools",
@@ -930,7 +935,7 @@
       "title": "Model failures are visible: malformed output, missing key, spend cap, PRD failure",
       "status": "passed",
       "reason": null,
-      "duration_ms": 417,
+      "duration_ms": 471,
       "checks": [
         {
           "name": "tests/test_agent.py::test_malformed_output_gets_one_correction",
@@ -971,7 +976,7 @@
       "title": "Hitting the step budget hands over deterministically",
       "status": "passed",
       "reason": null,
-      "duration_ms": 131,
+      "duration_ms": 141,
       "checks": [
         {
           "name": "tests/test_agent.py::test_step_budget_forces_a_deterministic_handover",
@@ -992,7 +997,7 @@
       "title": "Jobs are idempotent, retried, and dead jobs mark the run failed",
       "status": "passed",
       "reason": null,
-      "duration_ms": 224,
+      "duration_ms": 237,
       "checks": [
         {
           "name": "tests/test_knowledge_followups_jobs.py::test_job_enqueue_is_idempotent_and_failures_are_retried_then_dead",
@@ -1027,7 +1032,7 @@
       "title": "Organisations are isolated and requesters see only their own issues",
       "status": "passed",
       "reason": null,
-      "duration_ms": 147,
+      "duration_ms": 204,
       "checks": [
         {
           "name": "tests/test_rbac_and_isolation.py::test_cross_org_access_is_not_possible",
@@ -1057,7 +1062,7 @@
       "title": "Bad tokens are rejected and unsafe production configuration refuses to start",
       "status": "passed",
       "reason": null,
-      "duration_ms": 241,
+      "duration_ms": 235,
       "checks": [
         {
           "name": "tests/test_auth.py::test_missing_and_malformed_tokens_are_rejected",
@@ -1107,7 +1112,7 @@
       "title": "The audit log is append-only, RLS is on, and the schema matches the models",
       "status": "passed",
       "reason": null,
-      "duration_ms": 98,
+      "duration_ms": 109,
       "checks": [
         {
           "name": "tests/test_issues.py::test_audit_log_is_append_only",

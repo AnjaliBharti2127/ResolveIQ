@@ -9,10 +9,10 @@ model's judgement. Do not read them as an accuracy claim.
 
 | What | Command | Result |
 |---|---|---|
-| Deterministic eval suite | `python -m evals.run --suite deterministic` | **40 / 40 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T035221-deterministic`, commit `51ab91d` |
-| Live eval suite | `python -m evals.run --suite live` | **0 / 11 executed.** All 11 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T035246-live`, same commit |
-| Backend tests | `cd backend && pytest -q` | 103 passed |
-| Grader tests | `pytest evals/tests` | 9 passed |
+| Deterministic eval suite | `python -m evals.run --suite deterministic` | **40 / 40 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T040952-deterministic`, commit `6a61c98` |
+| Live eval suite | `python -m evals.run --suite live` | **0 / 11 executed.** All 11 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T041019-live`, same commit |
+| Backend tests | `cd backend && pytest -q` | 104 passed |
+| Grader tests | `pytest evals/tests` | 11 passed |
 | Frontend tests | `cd frontend && npm test` | 41 passed (14 files); `npm run typecheck` clean; `npm run build` succeeds |
 
 Environment: Linux container, Python 3.13, Postgres 16 with pgvector, Node 22. Network namespaces
@@ -20,7 +20,7 @@ Environment: Linux container, Python 3.13, Postgres 16 with pgvector, Node 22. N
 
 ## Deterministic suite
 
-The suite has 39 labelled cases, each bound to the real backend tests that prove it (87 test items), plus one
+The suite has 39 labelled cases, each bound to the real backend tests that prove it (88 test items), plus one
 check that exists only in the eval (DET-40). Model decisions are scripted. Everything else is real:
 Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, checkpoints and the job queue.
 

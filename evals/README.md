@@ -31,7 +31,7 @@ Pass rates are computed over passed + failed only, and report `n`. A metric with
 
 ## Deterministic suite (`deterministic.py`)
 
-There are 40 cases. 39 are each bound to one or more real backend tests (87 test items in all), which run in
+There are 40 cases. 39 are each bound to one or more real backend tests (88 test items in all), which run in
 a single pytest subprocess against `resolveiq_test`. The grader maps the junit report back to cases:
 
 - A case passes only if all of its bound tests passed.
