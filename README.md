@@ -56,6 +56,31 @@ In a second terminal:
 cd frontend && cp .env.example .env && npm install && npm run dev
 ```
 
+### Windows (PowerShell)
+
+Run from the folder that contains `backend` and `frontend`. Postgres 16 with `pgvector` must be running.
+
+```powershell
+# backend, first terminal (first time only: py -3.13 -m venv .venv)
+.\.venv\Scripts\Activate.ps1
+cd backend
+pip install -r requirements.txt
+python -m scripts.migrate
+python -m scripts.seed
+uvicorn app.main:app --port 8000
+```
+
+```powershell
+# frontend, second terminal
+cd frontend
+npm install
+npm run dev
+```
+
+Put `GEMINI_API_KEY=...` in `backend\.env` (copied from `backend\.env.example`). Patch testing needs Linux
+namespaces, so on Windows the agent reports "Local patch testing needs Linux" for `run_test_suite` unless the
+backend runs under WSL2 or `SANDBOX_MODE=remote` points at a Linux runner. Everything else works on Windows.
+
 Open http://localhost:5173 and pick a demo account. Each role sees different things:
 
 - Riya and Dana are requesters.
