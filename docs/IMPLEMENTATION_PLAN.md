@@ -135,8 +135,8 @@ Status legend: ✅ done and tested · 🟡 partial · ⬜ not started. Updated a
 | 2 | Sandbox + tools | ✅ CollectionOps app with 2 documented defects + compliance rule, netns/rlimit runner, 13 tools, policy gate, executor, sandbox explorer API |
 | 3 | Agent core | ✅ LangGraph graph with Postgres checkpoints, Claude wrapper (strict tools, JSON output, fallback, spend cap), outcome rules, approval effects, crash-resume with idempotent tool replay; 19 scripted-model tests. Live-model runs not executed here (no network route to the Claude API) |
 | 4 | PM + ownership | ✅ PRD draft/revise jobs (idempotent), agreed-decision guard, feedback, model- and guard-detected conflicts with PM-only resolution, sign-off with stale-version check, deterministic tickets, dependencies, blockers, progress notifications; 10 tests |
-| 5 | Frontend | ⬜ |
-| 6 | Hardening | ⬜ |
-| 7 | Evaluation | ⬜ |
-| 8 | Deployment config | ⬜ |
-| 9 | Final review | ⬜ |
+| 5 | Frontend | ✅ 15 pages (workspace, PRD studio, approvals, conflicts, knowledge, sandbox, evaluation, audit, settings); 41 Vitest tests; checked in the browser in light, dark and mobile layouts |
+| 6 | Hardening | ✅ Security review (`docs/SECURITY_REVIEW.md`). Fixed: Supabase sign-in as a seeded user returned 500 (D28); refused sign-ins were silent; no dependency manifest |
+| 7 | Evaluation | 🟡 Deterministic suite 40/40 passed; live suite (11 cases) built and its plumbing tested, not executed (no API key or network route here) |
+| 8 | Deployment config | 🟡 API and runner images built and smoke-tested together locally; Render and Vercel config written; **not deployed** |
+| 9 | Final review | ✅ README, traceability, demo script, viva Q&A, limitations |
