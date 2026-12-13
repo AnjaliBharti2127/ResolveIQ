@@ -122,8 +122,10 @@ def test_existing_email_is_not_linked_automatically_and_admin_link_grants_access
 def test_me_reports_sample_data_and_integration_status(api):
     ws = api.as_("riya").get("/me").json()["workspace"]
     assert ws["sample_data"] is True  # the seeded organisations are labelled as sample data
-    assert set(ws) == {"sample_data", "claude_configured", "routine_model", "hard_model", "github_configured", "sandbox_mode"}
-    assert isinstance(ws["claude_configured"], bool) and isinstance(ws["github_configured"], bool)
+    assert set(ws) == {"sample_data", "ai_provider", "ai_configured", "routine_model", "hard_model",
+                       "github_configured", "sandbox_mode"}
+    assert ws["ai_provider"] == "gemini" and ws["ai_configured"] is False  # tests run without a key
+    assert isinstance(ws["github_configured"], bool)
 
 
 def test_integration_checks_report_real_reachability(api, monkeypatch):
@@ -134,7 +136,8 @@ def test_integration_checks_report_real_reachability(api, monkeypatch):
     s = get_settings()
     body = api.as_("riya").get("/integrations?refresh=true").json()["integrations"]
     assert body["database"]["state"] == "verified"
-    assert body["claude"]["state"] in {"not_configured", "verified", "unavailable"}
+    assert body["ai"] == {"state": "not_configured", "provider": "gemini",
+                          "detail": "GEMINI_API_KEY is not set; agent runs fail with an explicit error"}
     assert body["sandbox"]["state"] == "verified" and body["sandbox"]["isolation"] == "jail"
 
     ok = httpx.MockTransport(lambda r: httpx.Response(200, json={"id": r.url.path.rsplit("/", 1)[-1]}))
@@ -145,6 +148,21 @@ def test_integration_checks_report_real_reachability(api, monkeypatch):
     assert "claude-opus-5-5 (hard)" in ig.check_claude(keyed, missing)["detail"]
     assert ig.check_claude(keyed, rejected)["state"] == "unavailable"
     assert "test-key" not in str(ig.check_claude(keyed, rejected))
+
+    gem = s.model_copy(update={"gemini_api_key": "gem-key", "gemini_model": "gemini-a", "gemini_model_hard": "gemini-b"})
+    seen = []
+    def gem_ok(r):
+        seen.append((r.url.path, r.headers.get("x-goog-api-key")))
+        return httpx.Response(200, json={})
+    assert ig.check_ai(gem, httpx.MockTransport(gem_ok))["state"] == "verified"
+    assert seen == [("/v1beta/models/gemini-a", "gem-key"), ("/v1beta/models/gemini-b", "gem-key")]  # metadata only
+    gem_missing = httpx.MockTransport(lambda r: httpx.Response(404 if r.url.path.endswith("-b") else 200, json={}))
+    assert "gemini-b (hard)" in ig.check_ai(gem, gem_missing)["detail"]
+    bad_key = httpx.MockTransport(lambda r: httpx.Response(400, json={"error": {"message": "API key not valid"}}))
+    assert ig.check_ai(gem, bad_key)["state"] == "unavailable"
+    assert "gem-key" not in str(ig.check_ai(gem, bad_key))
+    claude_selected = keyed.model_copy(update={"ai_provider": "anthropic"})
+    assert ig.check_ai(claude_selected, ok)["provider"] == "anthropic"
 
     gh = s.model_copy(update={"github_token": "t", "github_repo": "acme/app"})
     no_push = httpx.MockTransport(lambda r: httpx.Response(200, json={"permissions": {"push": False}}))

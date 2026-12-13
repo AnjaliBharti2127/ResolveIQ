@@ -70,3 +70,21 @@ def test_patched_code_has_no_network(runner):
                          "    try:\n        s.connect(('1.1.1.1', 80))\n        connected = True\n"
                          "    except OSError:\n        connected = False\n    assert connected is False\n")}
     assert run(runner, [probe])["passed"]
+
+
+def test_local_runner_fails_closed_where_the_jail_cannot_be_imported(monkeypatch):
+    """On Windows the runner's Unix-only modules are missing: patch testing is refused, not run unisolated."""
+    import builtins
+
+    from app.config import get_settings
+    from app.tools import runner_client
+    from app.tools.registry import ToolError
+    real_import = builtins.__import__
+
+    def no_runner(name, *a, **k):
+        if name.startswith("sandbox_runner"):
+            raise ModuleNotFoundError("No module named 'resource'")
+        return real_import(name, *a, **k)
+    monkeypatch.setattr(builtins, "__import__", no_runner)
+    with pytest.raises(ToolError, match="needs Linux"):
+        runner_client.LocalRunner(get_settings())

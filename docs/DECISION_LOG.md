@@ -222,3 +222,31 @@ results would have been tuning on the test set. The 85% recall@1 target is not m
 (v2) and 0.70 (v1). A small learned sentence encoder (for example a MiniLM-class model behind an embeddings API
 or ONNX runtime) is the next thing to try where the model weights can be downloaded.
 
+
+### D37 — Gemini is the default model provider; Claude stays optional; no fallback between them
+The owner asked for zero AI spend, so the agent now runs on the Google Gen AI SDK (`google-genai`) against the
+Gemini API free tier by default (`AI_PROVIDER=gemini`), and Claude remains selectable (`AI_PROVIDER=anthropic`).
+The conversation stays in one provider-neutral shape (text, tool_use and tool_result blocks), which is what the
+graph, the LangGraph checkpoints and the tests already use; `GeminiLLM` translates it on the way in and out, so
+nothing above `agent/llm.py` changed except model routing reading `routine_model`/`hard_model`.
+
+- Model: `gemini-3.8-flash`, the newest Flash model this key could call when checked on 2026-12-13 with one
+  real request each (3.8, 3.7, 3.6 and 3.5 Flash answered; `gemini-2.5-flash` returned 404 "no longer available
+  to new users"). Override with `GEMINI_MODEL`.
+- Tool calls: function declarations from the same strict JSON schemas, automatic function calling disabled, so
+  every call still passes `agent/policy.py`. Structured outputs: `response_json_schema` together with tools,
+  which this model accepts (verified with a real request).
+- Thought signatures are kept on the stored blocks (base64, a private `_gemini_sig` field) and echoed back, as
+  Gemini requires for multi-turn tool use. Thought text is never stored or shown. Private fields are stripped
+  before a conversation is ever sent to Claude.
+- Errors: 401/403/invalid key and 404 (model unavailable) fail at once with a message naming the setting;
+  a daily free-tier quota fails at once (retrying cannot help); per-minute 429s, 5xx and timeouts are retried
+  with the server's `retryDelay` or exponential backoff from 5 s (5, 10, 20, 40), bounded by
+  `GEMINI_MAX_RETRIES` (4) and a total wait budget (`GEMINI_RETRY_MAX_WAIT_S`, 120 s, inside the 300 s job
+  lease). The first real NW-1 retry hit a 503 "high demand" that outlasted the original 2/4/8 s backoff, which
+  is why it starts at 5 s. The SDK's own retries are off so the bound is ours.
+- Cost: free-tier calls are recorded at $0 with their real token counts (`GEMINI_FREE_TIER=true`). If billing
+  is ever enabled on the key's project, set it to false and set the per-million prices.
+- No fallback: a missing or failing Gemini key fails the run visibly. It never falls back to Claude, which would
+  cost money, and the health check only checks the selected provider (model metadata lookups, no generation).
+- `gemini_thinking_level=low` by default to save tokens and latency on the free tier.

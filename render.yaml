@@ -12,6 +12,9 @@ services:
       - { key: AUTH_MODE, value: supabase }
       - { key: SANDBOX_MODE, value: remote }
       - { key: WORKER_ENABLED, value: "true" }
+      - { key: AI_PROVIDER, value: gemini }
+      - { key: GEMINI_MODEL, value: gemini-3.8-flash }
+      - { key: GEMINI_THINKING_LEVEL, value: low }
       - { key: ANTHROPIC_MODEL, value: claude-sonnet-5-5 }
       - { key: ANTHROPIC_MODEL_HARD, value: claude-opus-5-5 }
       - { key: ANTHROPIC_EFFORT, value: medium }
@@ -20,7 +23,8 @@ services:
       - { key: DATABASE_URL, sync: false }          # Supabase session pooler URL, postgresql+psycopg://...
       - { key: SUPABASE_URL, sync: false }
       - { key: CORS_ORIGINS, sync: false }          # e.g. ["https://resolveiq.vercel.app"]
-      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }      # only if AI_PROVIDER=anthropic
       - { key: SANDBOX_RUNNER_URL, sync: false }    # https://resolveiq-runner.onrender.com
       - { key: SANDBOX_RUNNER_TOKEN, sync: false }  # same value as the runner's RUNNER_TOKEN
       - { key: CRON_SECRET, sync: false }

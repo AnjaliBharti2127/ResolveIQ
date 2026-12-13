@@ -13,7 +13,11 @@ SANDBOX_DIR = REPO_ROOT / "sandbox"
 def _import_runner():
     if str(SANDBOX_DIR) not in sys.path:
         sys.path.insert(0, str(SANDBOX_DIR))
-    from sandbox_runner import execute, patching
+    try:
+        from sandbox_runner import execute, patching
+    except ImportError as exc:  # e.g. Windows: no `resource` module and no Linux namespaces. Fail closed.
+        raise ToolError("Local patch testing needs Linux (user and network namespaces). On Windows run the "
+                        "backend under WSL2, or use SANDBOX_MODE=remote with a Linux runner.") from exc
     return execute, patching
 
 

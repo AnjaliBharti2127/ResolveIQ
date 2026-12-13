@@ -48,8 +48,8 @@ def me(p: Principal = Depends(principal), db: Session = Depends(get_db)):
     s = get_settings()
     # What is real in this workspace, so the UI never presents sample data or a missing integration as live.
     workspace = {"sample_data": bool((org.settings or {}).get("sample_data")),
-                 "claude_configured": bool(s.anthropic_api_key), "routine_model": s.anthropic_model,
-                 "hard_model": s.anthropic_model_hard, "github_configured": bool(s.github_token and s.github_repo),
+                 "ai_provider": s.ai_provider, "ai_configured": bool(s.llm_api_key), "routine_model": s.routine_model,
+                 "hard_model": s.hard_model, "github_configured": bool(s.github_token and s.github_repo),
                  "sandbox_mode": s.sandbox_mode}
     return {"user": {"id": str(p.user_id), "email": p.email, "display_name": p.display_name},
             "org": {"id": str(p.org_id), "name": p.org_name}, "role": p.role, "permissions": permissions_for(p.role),
@@ -121,7 +121,7 @@ def change_role(user_id: uuid.UUID, body: MemberPatch, p: Principal = Depends(pr
 
 @router.get("/integrations")
 def integrations(refresh: bool = False, p: Principal = Depends(principal)):
-    """Live checks of Claude, GitHub, the sandbox runner, auth and the database. Refreshing is for admins."""
+    """Live checks of the AI provider, GitHub, the sandbox runner, auth and the database. Refreshing is for admins."""
     from app.services.integrations import check_all
     return check_all(refresh=refresh and p.can("org:manage"))
 

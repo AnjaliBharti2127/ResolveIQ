@@ -132,7 +132,7 @@ def model_for(db, issue: Issue) -> str:
     failed_fix = db.scalar(select(PatchProposal.id).where(
         PatchProposal.issue_id == issue.id, PatchProposal.purpose == "fix",
         PatchProposal.status == "tests_failed").limit(1))
-    return settings.anthropic_model_hard if failed_fix or issue.reopen_count else settings.anthropic_model
+    return settings.hard_model if failed_fix or issue.reopen_count else settings.routine_model
 
 
 def call_model(state: RunState, config=None) -> RunState:

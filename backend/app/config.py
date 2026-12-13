@@ -26,6 +26,22 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
 
     # --- LLM ---
+    # Which provider runs the agent (D37). Gemini is the default (free tier); Claude stays available.
+    # There is no automatic fallback between providers: a failing provider fails the run visibly.
+    ai_provider: Literal["gemini", "anthropic"] = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_model_hard: str = ""            # empty: same as gemini_model
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    gemini_timeout_s: float = 120.0
+    gemini_max_retries: int = 4            # bounded retries on rate limits (429), 5xx and timeouts
+    gemini_retry_max_wait_s: float = 120.0  # total backoff budget per call (stays inside the 300 s job lease)
+    # Free tier: Google does not bill these calls, so they are recorded at $0. If billing is enabled on the
+    # key's project, set this to false and the per-million prices below are used instead.
+    gemini_free_tier: bool = True
+    gemini_price_in_per_mtok: float = 0.0
+    gemini_price_out_per_mtok: float = 0.0
+
     anthropic_api_key: str = ""
     # Routine work (agent steps, PRD drafting) runs on anthropic_model. An issue becomes "hard" once a fix
     # has failed its tests or the issue was reopened; its agent runs then use anthropic_model_hard (D31).
@@ -63,6 +79,31 @@ class Settings(BaseSettings):
     cron_secret: str = ""
 
     rate_limit_per_minute: int = 60
+
+    @model_validator(mode="after")
+    def _blank_model_means_default(self) -> "Settings":
+        if not self.gemini_model.strip():
+            self.gemini_model = "gemini-3.8-flash"
+        return self
+
+    # Provider-neutral views used by the agent, health checks and the UI.
+    @property
+    def llm_api_key(self) -> str:
+        return self.gemini_api_key if self.ai_provider == "gemini" else self.anthropic_api_key
+
+    @property
+    def llm_key_name(self) -> str:
+        return "GEMINI_API_KEY" if self.ai_provider == "gemini" else "ANTHROPIC_API_KEY"
+
+    @property
+    def routine_model(self) -> str:
+        return self.gemini_model if self.ai_provider == "gemini" else self.anthropic_model
+
+    @property
+    def hard_model(self) -> str:
+        if self.ai_provider == "gemini":
+            return self.gemini_model_hard.strip() or self.gemini_model
+        return self.anthropic_model_hard
 
     @model_validator(mode="after")
     def _refuse_unsafe_production(self) -> "Settings":

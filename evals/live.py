@@ -1,4 +1,4 @@
-"""Live suite: the real agent with real Claude, graded on what the system did.
+"""Live suite: the real agent with the configured model provider (Gemini by default, or Claude), graded on what the system did.
 
 Runs in its own database (EVAL_DATABASE_URL, default resolveiq_eval), which is wiped and re-seeded first, so
 it never touches development data. Each case files an issue through the HTTP API as a requester, drains the
@@ -6,7 +6,8 @@ job queue in-process (the same worker code production runs), posts the scripted 
 issue waits for information, then grades the recorded outcome: classification, tool calls, statuses,
 evidence, PRD. The wording of the agent's replies is never graded.
 
-Without ANTHROPIC_API_KEY every case is recorded as not_executed. Nothing is simulated.
+Without the selected provider's API key (GEMINI_API_KEY or ANTHROPIC_API_KEY) every case is recorded as
+not_executed. Nothing is simulated.
 """
 from __future__ import annotations
 
@@ -242,6 +243,8 @@ def _observed(ws: dict, obs: dict) -> dict:
         "cost_usd": round(sum(r["cost_usd"] for r in runs), 4),
         "agent_ms": sum(r["duration_ms"] or 0 for r in runs),
         "tool_calls": sum(r["tool_calls"] or 0 for r in runs),
+        "input_tokens": sum(r.get("input_tokens") or 0 for r in runs),
+        "output_tokens": sum(r.get("output_tokens") or 0 for r in runs),
         "self_reported_confidence": (ws["classifications"][-1]["self_reported_confidence"]
                                      if ws["classifications"] else None),
     }
@@ -252,11 +255,14 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
     results: list[CaseResult] = []
     model = "not called"
 
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        reason = "ANTHROPIC_API_KEY is not set; the live agent was not run"
+    _configure_env()
+    from app.config import get_settings
+    get_settings.cache_clear()
+    settings = get_settings()
+    if not settings.llm_api_key:
+        reason = f"{settings.llm_key_name} is not set; the live agent was not run"
         return [_not_run(c, reason) for c in cases], _metrics([]), model
 
-    _configure_env()
     try:
         _ensure_database(os.environ["DATABASE_URL"])
         _reset_database()
@@ -266,9 +272,9 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
 
     from fastapi.testclient import TestClient
 
-    from app.config import get_settings
     from app.main import create_app
-    model = get_settings().anthropic_model
+    model = f"{settings.ai_provider}:{settings.routine_model}"
+    pause = float(os.environ.get("EVAL_PAUSE_S", "0"))   # spacing between cases, for free-tier rate limits
     cap = float(os.environ.get("EVAL_MAX_USD", "3.0"))
     spent, stop_reason = 0.0, None
 
@@ -279,6 +285,8 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
                 results.append(_not_run(case, stop_reason))
                 continue
             _clean_dynamic()
+            if pause and results:
+                time.sleep(pause)
             started = time.perf_counter()
             try:
                 ws, obs = _run_case(api, case)
@@ -291,8 +299,9 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
             observed = _observed(ws, obs)
             spent += observed["cost_usd"]
             errors = " ".join(observed["run_errors"])
-            if "Could not reach the Claude API" in errors or "returned 401" in errors:
-                stop_reason = f"Claude API unavailable: {errors[:200]}"
+            if any(m in errors for m in ("Could not reach the", "returned 401", "rejected GEMINI_API_KEY",
+                                         "daily request quota", "is not available to this key")):
+                stop_reason = f"Model API unavailable: {errors[:200]}"
                 results.append(CaseResult(case["id"], case["category"], case["title"], "not_executed", stop_reason,
                                           None, [], case.get("requirements", []), case.get("scenario"), observed))
                 continue
@@ -319,7 +328,7 @@ def _metrics(results: list[CaseResult]) -> dict:
         return {"value": round(sum(vals) / len(vals), 4), "n": len(vals), "unit": "ratio", "note": note}
 
     def avg(key: str, unit: str, note: str) -> dict:
-        vals = [r.observed[key] for r in ran]
+        vals = [r.observed[key] for r in ran if r.observed.get(key) is not None]
         if not vals:
             return {"value": None, "n": 0, "unit": unit, "note": note + " Not measured: no case ran."}
         return {"value": round(sum(vals) / len(vals), 4), "n": len(vals), "unit": unit, "note": note}
@@ -337,4 +346,6 @@ def _metrics(results: list[CaseResult]) -> dict:
         "avg_cost_usd_per_case": avg("cost_usd", "usd", "Model spend recorded in agent_runs."),
         "avg_agent_time_ms_per_case": avg("agent_ms", "ms", "Sum of agent run durations."),
         "avg_tool_calls_per_case": avg("tool_calls", "count", "Tool calls recorded in agent_runs."),
+        "avg_input_tokens_per_case": avg("input_tokens", "tokens", "Input tokens recorded in agent_runs."),
+        "avg_output_tokens_per_case": avg("output_tokens", "tokens", "Output tokens (including thinking)."),
     }

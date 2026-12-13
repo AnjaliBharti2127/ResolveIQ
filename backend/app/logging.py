@@ -36,5 +36,5 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
-    for noisy in ("httpx", "httpx2", "httpcore", "anthropic._base_client", "uvicorn.access"):
+    for noisy in ("httpx", "httpx2", "httpcore", "anthropic._base_client", "google_genai", "google_genai.types", "uvicorn.access"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

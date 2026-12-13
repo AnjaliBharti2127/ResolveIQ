@@ -18,7 +18,8 @@ export interface Me {
 /** What is real in this workspace: sample data and which integrations are actually connected. */
 export interface WorkspaceStatus {
   sample_data: boolean;
-  claude_configured: boolean;
+  ai_provider: "gemini" | "anthropic";
+  ai_configured: boolean;
   routine_model: string;
   hard_model: string;
   github_configured: boolean;
@@ -203,6 +204,6 @@ export type IntegrationState = "not_configured" | "configured" | "verified" | "u
 export interface IntegrationCheck { state: IntegrationState; detail: string; isolation?: string }
 export interface IntegrationReport {
   checked_at: string;
-  integrations: Record<"database" | "claude" | "github" | "sandbox" | "auth", IntegrationCheck>;
+  integrations: Record<"database" | "ai" | "github" | "sandbox" | "auth", IntegrationCheck>;
 }
 

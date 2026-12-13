@@ -1,7 +1,7 @@
 """Run an evaluation suite and write evals/results/<run_id>.json and .md.
 
     python -m evals.run --suite deterministic      # no API key needed; needs Postgres
-    python -m evals.run --suite live               # needs ANTHROPIC_API_KEY; costs money (EVAL_MAX_USD cap)
+    python -m evals.run --suite live               # needs the provider key (GEMINI_API_KEY by default; free tier)
     python -m evals.run --suite live --case LIVE-03 --case LIVE-09
 
 Exit code is 0 only if no case failed. Skipped and not-executed cases do not fail the run, but they are

@@ -288,7 +288,7 @@ def test_missing_api_key_fails_explicitly(make_issue):
     issue = make_issue()
     drain()
     run = runs(issue["id"])[0]
-    assert run.status == "failed" and "ANTHROPIC_API_KEY is not configured" in run.error
+    assert run.status == "failed" and "GEMINI_API_KEY is not configured" in run.error and "ANTHROPIC" not in run.error
     with session_scope() as db:
         assert db.scalar(select(func.count()).select_from(LlmCall)) == 0  # nothing was sent anywhere
 
@@ -562,7 +562,7 @@ def test_routine_model_by_default_stronger_model_once_a_fix_failed(agent, make_i
     llm = agent(reply)
     issue = make_issue("riya", "Total collected looks too high.")
     drain()
-    assert llm.calls[-1]["requested_model"] == s.anthropic_model
+    assert llm.calls[-1]["requested_model"] == s.routine_model
     with session_scope() as db:
         i = db.get(Issue, uuid.UUID(issue["id"]))
         db.add(PatchProposal(org_id=i.org_id, issue_id=i.id, attempt=1, purpose="fix", evidence_refs=[],
@@ -570,11 +570,18 @@ def test_routine_model_by_default_stronger_model_once_a_fix_failed(agent, make_i
     llm = agent(reply)
     assert api.as_("arjun").post(f"/issues/{issue['id']}/agent/retry").status_code == 202
     drain()
-    assert llm.calls and llm.calls[-1]["requested_model"] == s.anthropic_model_hard
+    assert llm.calls and llm.calls[-1]["requested_model"] == s.hard_model
     from app.config import Settings
     defaults = Settings.model_fields
+    assert defaults["ai_provider"].default == "gemini"
     assert defaults["anthropic_model"].default == "claude-sonnet-5-5"
     assert defaults["anthropic_model_hard"].default == "claude-opus-5-5"
+    claude = Settings(_env_file=None, ai_provider="anthropic")
+    assert (claude.routine_model, claude.hard_model, claude.llm_key_name) == (
+        "claude-sonnet-5-5", "claude-opus-5-5", "ANTHROPIC_API_KEY")
+    gem = Settings(_env_file=None, ai_provider="gemini", gemini_model="gemini-x", gemini_model_hard="")
+    assert (gem.routine_model, gem.hard_model) == ("gemini-x", "gemini-x")
+    assert Settings(_env_file=None, gemini_model="gemini-x", gemini_model_hard="gemini-y").hard_model == "gemini-y"
 
 
 def test_classification_citing_unrelated_evidence_is_warned_not_blocked(agent, make_issue):

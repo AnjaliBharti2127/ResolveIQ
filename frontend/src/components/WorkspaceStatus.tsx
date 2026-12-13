@@ -9,10 +9,13 @@ export function statusNotes(status: Status | undefined, report: IntegrationRepor
   if (status?.sample_data) notes.push({ text: "Sample workspace: the people, business rules and CollectionOps app are seeded test data." });
   const i = report?.integrations;
   if (i) {
-    const claude = i.claude;
-    if (claude.state === "verified") notes.push({ text: `Agent replies come live from Claude (${status?.routine_model ?? "routine model"}; ${status?.hard_model ?? "stronger model"} after a failed fix or reopen).` });
-    else if (claude.state === "not_configured") notes.push({ text: "Claude is not connected, so agent runs stop with an error until an API key is set.", warn: true });
-    else notes.push({ text: `Claude is unavailable: ${claude.detail}.`, warn: true });
+    const ai = i.ai;
+    const name = status?.ai_provider === "anthropic" ? "Claude" : "Gemini";
+    const models = status && status.hard_model !== status.routine_model
+      ? `${status.routine_model}; ${status.hard_model} after a failed fix or reopen` : status?.routine_model ?? "configured model";
+    if (ai.state === "verified") notes.push({ text: `Agent replies come live from ${name} (${models}).` });
+    else if (ai.state === "not_configured") notes.push({ text: `${name} is not connected, so agent runs stop with an error until an API key is set.`, warn: true });
+    else notes.push({ text: `${name} is unavailable: ${ai.detail}.`, warn: true });
     if (i.github.state === "not_configured") notes.push({ text: "GitHub is not connected: approved fixes stay as reviewed diffs and no pull request is opened.", warn: true });
     else if (i.github.state === "unavailable") notes.push({ text: `GitHub is unavailable: ${i.github.detail}.`, warn: true });
     if (i.sandbox.state !== "verified") notes.push({ text: `Patch testing is unavailable: ${i.sandbox.detail}.`, warn: true });

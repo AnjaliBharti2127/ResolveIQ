@@ -56,6 +56,44 @@ def check_claude(s: Settings, transport: httpx.BaseTransport | None = None) -> d
                    models=models)
 
 
+GEMINI_BASE = "https://generativelanguage.googleapis.com"
+
+
+def check_gemini(s: Settings, transport: httpx.BaseTransport | None = None) -> dict:
+    """Model metadata lookups only: no generation request, so no free-tier quota is spent."""
+    if not s.gemini_api_key:
+        return _result("not_configured", "GEMINI_API_KEY is not set; agent runs fail with an explicit error",
+                       provider="gemini")
+    models = {}
+    try:
+        with httpx.Client(base_url=GEMINI_BASE, timeout=8, transport=transport,
+                          headers={"x-goog-api-key": s.gemini_api_key}) as c:
+            for role, model in (("routine", s.routine_model), ("hard", s.hard_model)):
+                if role == "hard" and model == s.routine_model:
+                    models[role] = models["routine"]
+                    continue
+                r = c.get(f"/v1beta/models/{model}")
+                if r.status_code in (401, 403) or (r.status_code == 400 and "API key" in r.text):
+                    return _result("unavailable", f"the API key was rejected (HTTP {r.status_code})",
+                                   provider="gemini")
+                models[role] = {"id": model, "available": r.status_code == 200, "http": r.status_code}
+    except httpx.HTTPError as exc:
+        return _result("unavailable", f"cannot reach the Gemini API: {exc.__class__.__name__}", provider="gemini")
+    missing = sorted({f"{m['id']} ({role})" for role, m in models.items() if not m["available"]})
+    if missing:
+        return _result("unavailable", f"model not available to this key: {', '.join(missing)}", models=models,
+                       provider="gemini")
+    names = s.routine_model if s.routine_model == s.hard_model else f"{s.routine_model} and {s.hard_model}"
+    return _result("verified", f"key accepted; {names} available", models=models, provider="gemini")
+
+
+def check_ai(s: Settings, transport: httpx.BaseTransport | None = None) -> dict:
+    """The configured provider only. There is no fallback, so the other provider is not checked."""
+    if s.ai_provider == "gemini":
+        return check_gemini(s, transport)
+    return {**check_claude(s, transport), "provider": "anthropic"}
+
+
 def check_github(s: Settings, transport: httpx.BaseTransport | None = None) -> dict:
     if not (s.github_token and s.github_repo):
         return _result("not_configured", "RESOLVEIQ_GITHUB_TOKEN and GITHUB_REPO are not both set; "
@@ -124,7 +162,7 @@ def check_all(refresh: bool = False) -> dict:
             return _cache["value"]
     s = get_settings()
     value = {"checked_at": datetime.now(UTC).isoformat(),
-             "integrations": {"database": check_database(), "claude": check_claude(s), "github": check_github(s),
+             "integrations": {"database": check_database(), "ai": check_ai(s), "github": check_github(s),
                               "sandbox": check_sandbox(s), "auth": check_auth(s)}}
     with _lock:
         _cache.update(at=time.monotonic(), value=value)

@@ -1,14 +1,23 @@
-"""Claude access for the agent: one call = one recorded llm_calls row.
+"""Model access for the agent: one call = one recorded llm_calls row.
 
-Design notes (DECISION_LOG D15, D22):
+The conversation is kept in one provider-neutral shape (role + content blocks: text, tool_use,
+tool_result), which is what the graph, the checkpoints and the tests see. Each provider adapter
+translates it on the way in and out. Gemini is the default provider (D37); Claude is optional.
+There is no fallback from one provider to the other.
+
+Claude design notes (DECISION_LOG D15, D22):
 - Opus 5.5 rejects forced tool_choice, so tools use tool_choice=auto with strict schemas, and the
   final answer is constrained by output_config.format (JSON schema).
 - Thinking stays on (it cannot be disabled on this model); its content is never stored or shown.
 - Refusals fall back server-side when enabled; a refusal that survives is surfaced as an error.
 - A per-organisation daily spend cap is checked before every call.
 """
+import base64
 import logging
+import random
+import re
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -63,6 +72,13 @@ class LLM(Protocol):
 def cost_usd(model: str, u: Usage, default_model: str) -> Decimal:
     if not (u.input_tokens or u.output_tokens or u.cache_read_tokens or u.cache_write_tokens):
         return Decimal(0)
+    if model.startswith("gemini"):
+        s = get_settings()
+        if s.gemini_free_tier:
+            return Decimal(0)     # free tier: Google does not bill these calls (tokens are still recorded)
+        total = ((u.input_tokens + u.cache_read_tokens) * s.gemini_price_in_per_mtok
+                 + u.output_tokens * s.gemini_price_out_per_mtok) / 1_000_000
+        return Decimal(str(round(total, 6)))
     price = PRICES.get(model)
     if price is None:
         log.warning("unknown_model_price", extra={"model": model})
@@ -86,6 +102,17 @@ def _echo_blocks(blocks: list[dict]) -> list[dict]:
     return [b for i, b in enumerate(blocks) if i >= last_fb or b.get("type") not in drop]
 
 
+def _strip_private(messages: list[dict]) -> list[dict]:
+    """Drop adapter-private fields (keys starting with "_", e.g. Gemini thought signatures)."""
+    out = []
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, list):
+            c = [{k: v for k, v in b.items() if not k.startswith("_")} for b in c]
+        out.append({**m, "content": c})
+    return out
+
+
 class AnthropicLLM:
     def __init__(self, settings: Settings):
         if not settings.anthropic_api_key:
@@ -101,7 +128,8 @@ class AnthropicLLM:
         output_config: dict = {"effort": s.anthropic_effort}
         if output_schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": output_schema}
-        kwargs = dict(model=model or s.anthropic_model, max_tokens=max_tokens, system=system, messages=messages,
+        kwargs = dict(model=model or s.anthropic_model, max_tokens=max_tokens, system=system,
+                      messages=_strip_private(messages),
                       output_config=output_config, cache_control={"type": "ephemeral"})
         if tools:
             kwargs.update(tools=tools, tool_choice={"type": "auto"})
@@ -118,6 +146,168 @@ class AnthropicLLM:
                       u.cache_creation_input_tokens or 0)
         blocks = [b.model_dump(mode="json", by_alias=True, exclude_none=True) for b in resp.content]
         return LLMResponse(_echo_blocks(blocks), resp.stop_reason or "end_turn", resp.model, usage)
+
+
+# ---------------------------------------------------------------- Gemini (default provider, D37)
+
+_REFUSAL_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
+
+
+def _text_of(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return str(content)
+
+
+def _sig(block: dict) -> dict:
+    raw = block.get("_gemini_sig")
+    return {"thought_signature": base64.b64decode(raw)} if raw else {}
+
+
+def to_gemini_contents(messages: list[dict]) -> list:
+    """Neutral conversation -> Gemini contents. Thinking blocks from another provider are dropped."""
+    from google.genai import types
+    names: dict[str, str] = {}
+    contents = []
+    for m in messages:
+        role = "model" if m["role"] == "assistant" else "user"
+        blocks = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+        parts = []
+        for b in blocks:
+            kind = b.get("type")
+            if kind == "text" and b.get("text"):
+                parts.append(types.Part(text=b["text"], **_sig(b)))
+            elif kind == "tool_use":
+                names[b["id"]] = b["name"]
+                parts.append(types.Part(function_call=types.FunctionCall(id=b["id"], name=b["name"],
+                                                                         args=b.get("input") or {}), **_sig(b)))
+            elif kind == "tool_result":
+                key = "error" if b.get("is_error") else "result"
+                parts.append(types.Part(function_response=types.FunctionResponse(
+                    id=b["tool_use_id"], name=names.get(b["tool_use_id"], "tool"),
+                    response={key: _text_of(b.get("content"))})))
+        if parts:
+            contents.append(types.Content(role=role, parts=parts))
+    return contents
+
+
+def from_gemini_response(resp) -> tuple[list[dict], str]:
+    """Gemini response -> neutral blocks and a stop reason. Thought parts are never kept."""
+    if not resp.candidates:
+        if resp.prompt_feedback and resp.prompt_feedback.block_reason:
+            return [], "refusal"
+        return [], "end_turn"
+    cand = resp.candidates[0]
+    blocks: list[dict] = []
+    for part in (cand.content.parts if cand.content and cand.content.parts else []):
+        if part.thought:
+            continue
+        sig = {"_gemini_sig": base64.b64encode(part.thought_signature).decode()} if part.thought_signature else {}
+        if part.function_call:
+            fc = part.function_call
+            blocks.append({"type": "tool_use", "id": fc.id or f"gm_{uuid.uuid4().hex[:16]}", "name": fc.name,
+                           "input": dict(fc.args or {}), **sig})
+        elif part.text:
+            blocks.append({"type": "text", "text": part.text, **sig})
+    finish = str(cand.finish_reason.value if hasattr(cand.finish_reason, "value") else cand.finish_reason or "")
+    if any(b["type"] == "tool_use" for b in blocks):
+        return blocks, "tool_use"
+    if finish == "MAX_TOKENS":
+        return blocks, "max_tokens"
+    if finish in _REFUSAL_FINISH:
+        return blocks, "refusal"
+    return blocks, "end_turn"
+
+
+def _retry_delay_s(exc) -> float | None:
+    """Server-suggested wait from a 429's RetryInfo, if present."""
+    for d in (exc.details or {}).get("error", {}).get("details", []) if isinstance(exc.details, dict) else []:
+        if str(d.get("@type", "")).endswith("RetryInfo") and (m := re.match(r"([\d.]+)s", d.get("retryDelay", ""))):
+            return float(m.group(1))
+    return None
+
+
+def _daily_quota(exc) -> bool:
+    text = str(exc.details or "") + str(exc.message or "")
+    return "PerDay" in text or "per day" in text.lower()
+
+
+class GeminiLLM:
+    def __init__(self, settings: Settings):
+        if not settings.gemini_api_key:
+            raise LLMError("GEMINI_API_KEY is not configured, so the agent cannot run. Add it to backend/.env "
+                           "(AI_PROVIDER=gemini) and restart the backend.")
+        from google import genai
+        from google.genai import types
+        self.settings = settings
+        self.client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(
+            timeout=int(settings.gemini_timeout_s * 1000),
+            retry_options=types.HttpRetryOptions(attempts=1)))   # retries are ours: bounded and quota-aware
+
+    def _config(self, system, tools, output_schema, max_tokens):
+        from google.genai import types
+        cfg = dict(system_instruction=system, max_output_tokens=max_tokens,
+                   thinking_config=types.ThinkingConfig(thinking_level=self.settings.gemini_thinking_level))
+        if tools:
+            cfg["tools"] = [types.Tool(function_declarations=[
+                types.FunctionDeclaration(name=t["name"], description=t["description"],
+                                          parameters_json_schema=t["input_schema"]) for t in tools])]
+            cfg["automatic_function_calling"] = types.AutomaticFunctionCallingConfig(disable=True)
+            cfg["tool_config"] = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="AUTO"))
+        if output_schema is not None:
+            cfg["response_mime_type"] = "application/json"
+            cfg["response_json_schema"] = output_schema
+        return types.GenerateContentConfig(**cfg)
+
+    def create(self, *, system, messages, tools, output_schema, max_tokens, model=None) -> LLMResponse:
+        from google.genai import errors
+        s = self.settings
+        model = model or s.gemini_model
+        config = self._config(system, tools, output_schema, max_tokens)
+        contents = to_gemini_contents(messages)
+        waited, attempt = 0.0, 0
+        while True:
+            try:
+                resp = self.client.models.generate_content(model=model, contents=contents, config=config)
+                break
+            except errors.APIError as exc:
+                code = exc.code or 0
+                if code in (401, 403) or (code == 400 and "API key" in str(exc.message)):
+                    raise LLMError("The Gemini API rejected GEMINI_API_KEY (invalid, expired or not permitted). "
+                                   "Check the key in Google AI Studio and backend/.env.") from exc
+                if code == 404:
+                    raise LLMError(f"Gemini model '{model}' is not available to this key. Set GEMINI_MODEL to a "
+                                   "Flash model listed in Google AI Studio.") from exc
+                if code == 429 and _daily_quota(exc):
+                    raise LLMError("The Gemini free-tier daily request quota for this key is used up. The agent "
+                                   "will work again after the quota resets (midnight Pacific time).") from exc
+                retryable = code == 429 or code >= 500
+                delay = _retry_delay_s(exc) if code == 429 else None
+                # Overload (503 "high demand") spikes last tens of seconds, so back off from 5 s: 5, 10, 20, 40.
+                delay = delay if delay is not None else min(5 * 2 ** attempt, 40) + random.random()
+                if not retryable or attempt >= s.gemini_max_retries or waited + delay > s.gemini_retry_max_wait_s:
+                    what = "rate limit (free tier)" if code == 429 else f"error {code}"
+                    raise LLMError(f"Gemini API {what}: {str(exc.message or exc.status)[:200]}") from exc
+            except Exception as exc:  # timeouts and connection errors from the HTTP layer
+                if exc.__class__.__module__.startswith(("httpx", "httpcore")) or isinstance(exc, TimeoutError):
+                    delay = min(2 ** attempt * 2, 30)
+                    if attempt >= s.gemini_max_retries or waited + delay > s.gemini_retry_max_wait_s:
+                        raise LLMError(f"Could not reach the Gemini API: {exc.__class__.__name__}") from exc
+                else:
+                    raise
+            log.warning("gemini_retry", extra={"attempt": attempt + 1, "delay_s": round(delay, 1), "model": model})
+            time.sleep(delay)
+            waited += delay
+            attempt += 1
+        blocks, stop = from_gemini_response(resp)
+        u = resp.usage_metadata
+        cached = (u.cached_content_token_count or 0) if u else 0
+        usage = Usage(input_tokens=((u.prompt_token_count or 0) - cached) if u else 0,
+                      output_tokens=((u.candidates_token_count or 0) + (u.thoughts_token_count or 0)) if u else 0,
+                      cache_read_tokens=cached)
+        return LLMResponse(blocks, stop, resp.model_version or model, usage)
 
 
 class ScriptedLLM:
@@ -153,7 +343,9 @@ def set_llm_factory(factory: Callable[[Settings], LLM] | None) -> None:
 
 def get_llm(settings: Settings | None = None) -> LLM:
     settings = settings or get_settings()
-    return _factory(settings) if _factory else AnthropicLLM(settings)
+    if _factory:
+        return _factory(settings)
+    return GeminiLLM(settings) if settings.ai_provider == "gemini" else AnthropicLLM(settings)
 
 
 def spent_today(db, org_id) -> Decimal:
@@ -181,7 +373,7 @@ def call(llm: LLM, *, org_id, issue_id, run_id, purpose: str, system: str, messa
     except LLMError as exc:
         error = str(exc)
     latency = int((time.perf_counter() - started) * 1000)
-    model = resp.model if resp else (model or settings.anthropic_model)
+    model = resp.model if resp else (model or settings.routine_model)
     usage = resp.usage if resp else Usage()
     with session_scope() as db:
         db.add(LlmCall(org_id=org_id, run_id=run_id, issue_id=issue_id, purpose=purpose, model=model,

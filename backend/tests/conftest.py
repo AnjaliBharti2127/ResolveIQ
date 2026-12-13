@@ -10,6 +10,10 @@ os.environ.update({
     "DATABASE_URL": os.environ.get("TEST_DATABASE_URL", "postgresql+psycopg://postgres:postgres@localhost:5432/resolveiq_test"),
     "AUTH_MODE": "dev",
     "WORKER_ENABLED": "false",
+    "AI_PROVIDER": "gemini",
+    "GEMINI_API_KEY": "",        # tests never call a real model: agent runs use ScriptedLLM
+    "GEMINI_MODEL": "gemini-3.8-flash",
+    "GEMINI_MODEL_HARD": "",
     "ANTHROPIC_API_KEY": "",
     "RESOLVEIQ_GITHUB_TOKEN": "",
     "GITHUB_REPO": "",

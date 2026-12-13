@@ -29,7 +29,7 @@ def ready(db: Session = Depends(get_db)):
         raise ServiceUnavailable(f"Database not ready: {exc.__class__.__name__}") from exc
     s = get_settings()
     return {"status": "ready", "migrations_applied": applied, "environment": s.environment,
-            "llm_configured": bool(s.anthropic_api_key), "sandbox_mode": s.sandbox_mode,
+            "llm_configured": bool(s.llm_api_key), "ai_provider": s.ai_provider, "sandbox_mode": s.sandbox_mode,
             "github_configured": bool(s.github_token and s.github_repo)}
 
 

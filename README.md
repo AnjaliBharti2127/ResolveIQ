@@ -38,7 +38,7 @@ You need Python 3.13, Node 22, and Postgres 16 with the `pgvector` extension.
 ```bash
 python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-cp backend/.env.example backend/.env          # set ANTHROPIC_API_KEY to let the agent run
+cp backend/.env.example backend/.env          # set GEMINI_API_KEY (Google AI Studio, free tier)
 createdb resolveiq && createdb resolveiq_test
 ```
 
@@ -63,7 +63,9 @@ Open http://localhost:5173 and pick a demo account. Each role sees different thi
 - Meera is a PM.
 - Sam is an admin.
 
-Without `ANTHROPIC_API_KEY` everything except the agent works. Filing an issue then shows an explicit
+The agent runs on Google Gemini by default (`AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.8-flash`, free tier,
+D37). Claude is optional: set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. There is no automatic fallback
+between them. Without the selected provider's key everything except the agent works. Filing an issue then shows an explicit
 "not configured" message from the agent instead of a made-up reply.
 
 ## Tests and evaluation
@@ -82,7 +84,7 @@ node frontend/e2e/smoke.cjs                           # browser smoke: 4 roles x
 ```
 
 ```bash
-python -m evals.run --suite live                      # 16 cases; needs ANTHROPIC_API_KEY; capped by EVAL_MAX_USD
+python -m evals.run --suite live                      # 16 cases; needs GEMINI_API_KEY (free tier); EVAL_PAUSE_S spaces cases out
 ```
 
 Results go to `evals/results/`. The **AI evaluation** page in the app shows them. In the results, passed,

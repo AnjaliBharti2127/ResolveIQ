@@ -11,7 +11,7 @@ import { Badge, Panel, PanelHeader } from "@/components/ui/primitives";
 export const integrationsQuery = { queryKey: ["integrations"], queryFn: () => api.get<IntegrationReport>("/integrations"), staleTime: 60_000 };
 
 const LABEL: Record<keyof IntegrationReport["integrations"], string> = {
-  claude: "Claude API", github: "GitHub pull requests", sandbox: "Patch test runner", auth: "Sign-in", database: "Database",
+  ai: "AI model", github: "GitHub pull requests", sandbox: "Patch test runner", auth: "Sign-in", database: "Database",
 };
 const STATE: Record<IntegrationState, { text: string; tone: "teal" | "amber" | "rose" | "outline" }> = {
   verified: { text: "Verified", tone: "teal" },
