@@ -1,0 +1,157 @@
+{
+  "_about": "Two paraphrase sets against the seeded knowledge base. 'tuning' was written first and was looked at while choosing the concept vocabulary (D29), so its gain is optimistic. 'heldout' was written afterwards and run once, with no tuning after. Same author throughout; treat both as indicative.",
+  "tuning": [
+    {
+      "q": "the money figure on the main screen is bigger than what finance booked",
+      "expected": [
+        "br-coll-002.md",
+        "dashboard-overview.md"
+      ]
+    },
+    {
+      "q": "customers aren't getting texts on their phones anymore",
+      "expected": [
+        "runbook-whatsapp.md",
+        "messaging-and-dialer.md"
+      ]
+    },
+    {
+      "q": "can we ring debtors late in the evening",
+      "expected": [
+        "br-call-001-v2.md"
+      ]
+    },
+    {
+      "q": "how do we measure how good each collector is",
+      "expected": [
+        "agent-productivity.md"
+      ]
+    },
+    {
+      "q": "download all payments into excel",
+      "expected": [
+        "prd-transaction-export.md"
+      ]
+    },
+    {
+      "q": "the dialler takes ages to get through",
+      "expected": [
+        "messaging-and-dialer.md"
+      ]
+    },
+    {
+      "q": "this morning the figures looked like the previous day's",
+      "expected": [
+        "history-dashboard-stale.md"
+      ]
+    },
+    {
+      "q": "refunded or bounced payments being added to the sum",
+      "expected": [
+        "br-coll-002.md"
+      ]
+    },
+    {
+      "q": "which hours does compliance permit outreach",
+      "expected": [
+        "br-call-001-v2.md"
+      ]
+    },
+    {
+      "q": "team lead wants a per-person success ratio",
+      "expected": [
+        "agent-productivity.md"
+      ]
+    },
+    {
+      "q": "provider refusing our reminder template",
+      "expected": [
+        "runbook-whatsapp.md"
+      ]
+    },
+    {
+      "q": "get transactions out as a spreadsheet file",
+      "expected": [
+        "prd-transaction-export.md"
+      ]
+    },
+    {
+      "q": "reps can't phone people after dinner time",
+      "expected": [
+        "br-call-001-v2.md"
+      ]
+    },
+    {
+      "q": "home page totals disagree with the per-agent breakdown",
+      "expected": [
+        "dashboard-overview.md",
+        "br-coll-002.md"
+      ]
+    }
+  ],
+  "heldout": [
+    {
+      "q": "our collected total looks inflated compared with the bank statement",
+      "expected": [
+        "br-coll-002.md",
+        "dashboard-overview.md"
+      ]
+    },
+    {
+      "q": "debtors say the payment nudge on whatsapp never arrived",
+      "expected": [
+        "runbook-whatsapp.md",
+        "messaging-and-dialer.md"
+      ]
+    },
+    {
+      "q": "is it legal to contact borrowers at 8 at night",
+      "expected": [
+        "br-call-001-v2.md"
+      ]
+    },
+    {
+      "q": "what reports exist about collector performance today",
+      "expected": [
+        "agent-productivity.md"
+      ]
+    },
+    {
+      "q": "finance wants a csv of every payment for audit",
+      "expected": [
+        "prd-transaction-export.md"
+      ]
+    },
+    {
+      "q": "calls hang for several seconds before connecting",
+      "expected": [
+        "messaging-and-dialer.md"
+      ]
+    },
+    {
+      "q": "numbers on the dashboard did not refresh overnight",
+      "expected": [
+        "history-dashboard-stale.md"
+      ]
+    },
+    {
+      "q": "how is total collected defined",
+      "expected": [
+        "br-coll-002.md"
+      ]
+    },
+    {
+      "q": "agent contact percentage shows zero for everyone",
+      "expected": [
+        "agent-productivity.md"
+      ]
+    },
+    {
+      "q": "sms delivery failing for all customers since this week",
+      "expected": [
+        "runbook-whatsapp.md",
+        "messaging-and-dialer.md"
+      ]
+    }
+  ]
+}

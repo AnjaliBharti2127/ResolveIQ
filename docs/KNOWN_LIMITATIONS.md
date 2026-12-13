@@ -64,11 +64,11 @@ The tools target CollectionOps, with its log format, its allowlisted API paths a
 Pointing ResolveIQ at another codebase would need new tool adapters. The agent's reasoning and the policy
 gate would not change.
 
-**11. Similarity search is lexical.**
-Embeddings are local feature-hashing vectors (decision D8), because Claude has no embeddings endpoint and a
-second paid provider was out of scope. Paraphrases match poorly: "dialer is slow" against "calls take forever to
-connect". The agent sees the candidate issues and judges them, which helps but does not fix recall. Swapping
-`embeddings.py` for a semantic model is a contained change.
+**11. Similarity search is hashed vocabulary, not a learned embedding.**
+Embeddings are local feature-hashing vectors with a hand-written domain concept layer (decisions D8 and D29). On
+held-out paraphrases, recall@1 is 0.70 (n=10, up from 0.50). Wording outside the vocabulary still matches poorly,
+and the vocabulary only covers this domain. Replacing `embeddings.py` with a learned model, then running
+`scripts/reembed.py`, is a contained change.
 
 **12. No real-time updates.**
 The UI polls: every 3 seconds while the agent runs, otherwise every 20 seconds. There are no WebSockets or

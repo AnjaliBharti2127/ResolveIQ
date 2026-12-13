@@ -58,6 +58,26 @@ Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, check
 - Scripted decisions mean the scenario cases show what happens *if* the model reproduces first, cites
   evidence, tries the naive fix, and so on. Whether Claude does those things is the live suite's question.
 
+## Retrieval (`python -m evals.retrieval.run`)
+
+Recall of the seeded knowledge base on paraphrased queries. Pure Python, deterministic. Superseded documents are excluded, as in production.
+
+| Set | n | Before D29 recall@1 / @3 | After D29 recall@1 / @3 |
+|---|---|---|---|
+| Held out: written after the vocabulary, run once, no tuning | 10 | 0.50 / 0.90 | **0.70 / 1.00** |
+| Tuning: the vocabulary was chosen while looking at it, so this is optimistic | 14 | 0.43 / 0.71 | 0.79 / 0.86 |
+
+Both sets were written by the same author as the vocabulary. `evals/tests/test_retrieval.py` stops these
+numbers from regressing.
+
+## Prompt size
+
+This was measured on the scripted bug-loop trajectory (DET-16). The model is scripted, but the tool outputs are
+real. Total characters sent to the model over 9 calls fell from 250,018 to 234,410 (−6%), after patch results
+stopped echoing the diff (D30). The fixed part of every call is the system prompt (5.5k characters) plus tool
+schemas (9.8k), and the prompt cache covers it after the first call. Real token counts and cost per case come
+from the live suite, which has not run.
+
 ## Live suite: not executed
 
 The suite has 11 cases: scenarios S1 to S3, six inputs phrased in ways no prompt or test uses (reminders stopped,

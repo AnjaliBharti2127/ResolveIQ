@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app.models import PatchProposal
+from app.models import Evidence, PatchProposal
 from app.tools.registry import ToolContext, ToolError, ToolResult, ToolSpec, register
 from app.tools.runner_client import get_runner, validate_edits
 from app.tools.sandbox_tools import SANDBOX_ROOT
@@ -56,14 +56,27 @@ def propose_code_patch(ctx: ToolContext, args: PatchIn) -> ToolResult:
     validated = validate_edits(edits)
     if args.purpose == "reproduction" and any(not e.path.startswith("tests/test_regression_") for e in validated):
         raise ToolError("A reproduction patch may only add regression tests (tests/test_regression_*.py)")
+    recorded = {f"E{n}" for n in ctx.db.scalars(select(Evidence.seq).where(Evidence.issue_id == ctx.issue.id))}
+    cited = [r for r in dict.fromkeys(args.evidence_ids) if r in recorded]
+    ignored = [r for r in args.evidence_ids if r not in recorded]
+    if not cited:
+        raise ToolError("A patch must cite at least one recorded evidence id. Recorded so far: "
+                        f"{', '.join(sorted(recorded, key=lambda r: int(r[1:]))) or 'none — investigate first'}")
     attempt = (ctx.db.scalar(select(func.max(PatchProposal.attempt)).where(PatchProposal.issue_id == ctx.issue.id)) or 0) + 1
     diff = _diff(edits)
     patch = PatchProposal(org_id=ctx.org_id, issue_id=ctx.issue.id, run_id=ctx.run_id, attempt=attempt,
-                          purpose=args.purpose, evidence_refs=args.evidence_ids, root_cause=args.root_cause,
+                          purpose=args.purpose, evidence_refs=cited, root_cause=args.root_cause,
                           edits=edits, diff=diff)
     ctx.db.add(patch)
     ctx.db.flush()
-    return ToolResult({"patch_id": str(patch.id), "attempt": attempt, "purpose": args.purpose, "diff": diff,
+    # The model wrote these edits, so echoing the diff back would only re-send it on every later step.
+    # It is stored on the patch for reviewers; the model gets the shape of the change.
+    lines = diff.splitlines()
+    added = sum(1 for ln in lines if ln.startswith("+") and not ln.startswith("+++"))
+    removed = sum(1 for ln in lines if ln.startswith("-") and not ln.startswith("---"))
+    return ToolResult({"patch_id": str(patch.id), "attempt": attempt, "purpose": args.purpose,
+                       "files": sorted({e["path"] for e in edits}), "lines_added": added, "lines_removed": removed,
+                       **({"ignored_evidence_ids": ignored} if ignored else {}),
                        "next": "call apply_patch_to_isolated_workspace, then run_test_suite"},
                       f"Proposed {args.purpose} patch #{attempt} touching {', '.join(sorted({e['path'] for e in edits}))}")
 

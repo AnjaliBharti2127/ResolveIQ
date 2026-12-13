@@ -55,8 +55,9 @@ CASES: list[Case] = [
     Case("DET-04", "classification", "A person's classification takes precedence and is recorded everywhere",
          t(A, "test_human_classification_is_not_silently_overridden") + t(D, "test_human_classification_override_is_recorded_everywhere"),
          ["B3", "F5", "T5"]),
-    Case("DET-05", "classification", "Evidence ids the model invents are flagged and stripped, not trusted",
-         t(A, "test_invented_evidence_is_flagged_not_trusted") + t(CF, "test_ungrounded_evidence_references_are_stripped"),
+    Case("DET-05", "classification", "Evidence ids the model invents are flagged and stripped, and a patch must cite real evidence",
+         t(A, "test_invented_evidence_is_flagged_not_trusted") + t(CF, "test_ungrounded_evidence_references_are_stripped")
+         + t(T, "test_patch_must_cite_recorded_evidence"),
          ["B2", "C5"]),
     Case("DET-06", "outcome_rules", "Backend outcome rules override the model's proposed action",
          t(A, "test_outcome_rules_decide_not_the_model"), ["T2", "C10", "C11"]),

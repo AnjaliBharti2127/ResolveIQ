@@ -107,6 +107,8 @@ def main() -> int:
         seed_users(db, orgs)
         n = seed_knowledge(db, orgs["northwind"])
     print(f"seeded orgs={len(ORGS)} users={len(USERS)} new_knowledge_docs={n}")
+    from scripts.reembed import reembed
+    reembed()  # stored vectors always match the current embedder
     return 0
 
 

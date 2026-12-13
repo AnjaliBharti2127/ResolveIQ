@@ -139,8 +139,23 @@ def test_find_similar_issues(ctx_factory, make_issue):
 
 # ------------------------------------------------------------------ patch tools
 def _propose(ctx, edits, purpose="fix", root_cause="summary() includes REVERSED rows"):
+    if not ctx.db.scalar(select(Evidence.id).where(Evidence.issue_id == ctx.issue.id).limit(1)):
+        call(ctx, "search_application_logs", {"event": "reconciliation_mismatch"})  # a patch needs evidence (E1)
     return call(ctx, "propose_code_patch", {"purpose": purpose, "root_cause": root_cause,
                                             "evidence_ids": ["E1"], "edits": edits})
+
+
+def test_patch_must_cite_recorded_evidence(ctx_factory):
+    ctx = ctx_factory()
+    args = {"purpose": "fix", "root_cause": "x", "evidence_ids": ["E1"], "edits": [CORRECT_FIX]}
+    out, body = call(ctx, "propose_code_patch", args)
+    assert out.status == "failed" and "investigate first" in body["error"]
+    call(ctx, "search_application_logs", {"event": "reconciliation_mismatch"})
+    out, body = call(ctx, "propose_code_patch", {**args, "evidence_ids": ["E1", "E7"]})
+    assert out.status == "succeeded" and body["result"]["ignored_evidence_ids"] == ["E7"]
+    assert "diff" not in body["result"] and body["result"]["files"] == ["collectionops/services/dashboard.py"]
+    patch = ctx.db.scalar(select(PatchProposal))
+    assert patch.evidence_refs == ["E1"] and patch.diff  # stored for reviewers, not echoed to the model
 
 
 def test_full_patch_cycle_reproduce_fail_then_fix(ctx_factory):
