@@ -174,8 +174,9 @@ CASES: list[Case] = [
            "test_other_workspaces_are_not_visible", "test_runner_environment_and_processes_are_not_visible",
            "test_system_paths_are_read_only_and_root_cannot_be_remounted", "test_memory_is_capped",
            "test_fork_bomb_is_bounded_and_cleaned_up"), ["C10", "T8"]),
-    Case("DET-42", "integrity", "Sample data and missing integrations are reported to the UI, not presented as live",
-         t(AU, "test_me_reports_sample_data_and_integration_status"), ["T7"]),
+    Case("DET-42", "integrity", "Sample data is labelled, and integrations are checked by real calls, not by configuration",
+         t(AU, "test_me_reports_sample_data_and_integration_status", "test_integration_checks_report_real_reachability"),
+         ["T7"]),
 ]
 
 # Wording from the five demo scenarios. None of it may appear in backend logic or prompts (A8, "no scripted chatbot").

@@ -7,6 +7,7 @@ import { useAction } from "@/lib/queries";
 import type { Member, Role } from "@/lib/types";
 import { humanize, relativeTime } from "@/lib/utils";
 import { Avatar, PageHeader, shortName } from "@/components/domain";
+import { IntegrationsPanel } from "@/components/Integrations";
 import { InlineError, QueryView } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Badge, Field, Input, Mono, Panel, PanelHeader, Select } from "@/components/ui/primitives";
@@ -135,6 +136,7 @@ export default function Settings() {
           <Members />
         </div>
         <div className="space-y-4">
+          <IntegrationsPanel />
           <QueryView query={org} what="the organisation">
             {(o) => (
               <Panel>

@@ -117,3 +117,11 @@ def change_role(user_id: uuid.UUID, body: MemberPatch, p: Principal = Depends(pr
                  entity_id=user_id, details={"from": old, "to": body.role})
     db.commit()
     return {"id": str(user_id), "role": body.role}
+
+
+@router.get("/integrations")
+def integrations(refresh: bool = False, p: Principal = Depends(principal)):
+    """Live checks of Claude, GitHub, the sandbox runner, auth and the database. Refreshing is for admins."""
+    from app.services.integrations import check_all
+    return check_all(refresh=refresh and p.can("org:manage"))
+

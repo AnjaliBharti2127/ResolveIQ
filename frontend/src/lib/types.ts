@@ -198,3 +198,11 @@ export interface EvalRunSummary {
   metrics: Record<string, { value: number | null; n: number; unit?: "ratio" | "ms" | "count" | "usd"; note?: string } | null>;
 }
 export interface EvalRun extends EvalRunSummary { cases: EvalCase[] }
+
+export type IntegrationState = "not_configured" | "configured" | "verified" | "unavailable";
+export interface IntegrationCheck { state: IntegrationState; detail: string; isolation?: string }
+export interface IntegrationReport {
+  checked_at: string;
+  integrations: Record<"database" | "claude" | "github" | "sandbox" | "auth", IntegrationCheck>;
+}
+

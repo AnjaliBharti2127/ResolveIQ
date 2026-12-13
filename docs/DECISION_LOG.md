@@ -198,3 +198,13 @@ of source is the "correlate evidence" step an engineer would expect before revie
 An LLM verifier for claim/evidence pairs was considered and rejected for now: it cannot be evaluated without
 live runs, and it would be the model checking itself.
 
+### D35 — Integration status comes from live checks, not from whether settings exist
+**Decision.** `services/integrations.py` checks each dependency with a cheap real call: the Claude models
+endpoint for both configured model ids (no tokens spent), the GitHub repository, its base branch and push
+permission, the runner's isolation level, the Supabase signing keys, and the database. States are
+`not_configured`, `configured` (nothing to call), `verified` and `unavailable` with a reason. Results are
+cached for 60 seconds; admins can re-check from Settings. The header strip claims live Claude replies only when
+the check is `verified`.
+**Why.** A key that is set but revoked, a model id the account cannot use, or a token without push rights all
+looked "connected" before, and the UI would have presented failures as a working integration.
+

@@ -124,3 +124,31 @@ def test_me_reports_sample_data_and_integration_status(api):
     assert ws["sample_data"] is True  # the seeded organisations are labelled as sample data
     assert set(ws) == {"sample_data", "claude_configured", "routine_model", "hard_model", "github_configured", "sandbox_mode"}
     assert isinstance(ws["claude_configured"], bool) and isinstance(ws["github_configured"], bool)
+
+
+def test_integration_checks_report_real_reachability(api, monkeypatch):
+    import httpx
+    from app.config import get_settings
+    from app.services import integrations as ig
+    s = get_settings()
+    body = api.as_("riya").get("/integrations?refresh=true").json()["integrations"]
+    assert body["database"]["state"] == "verified"
+    assert body["claude"]["state"] in {"not_configured", "verified", "unavailable"}
+    assert body["sandbox"]["state"] == "verified" and body["sandbox"]["isolation"] == "jail"
+
+    ok = httpx.MockTransport(lambda r: httpx.Response(200, json={"id": r.url.path.rsplit("/", 1)[-1]}))
+    missing = httpx.MockTransport(lambda r: httpx.Response(404 if "opus" in r.url.path else 200, json={}))
+    rejected = httpx.MockTransport(lambda r: httpx.Response(401, json={}))
+    keyed = s.model_copy(update={"anthropic_api_key": "test-key"})
+    assert ig.check_claude(keyed, ok)["state"] == "verified"
+    assert "claude-opus-5-5 (hard)" in ig.check_claude(keyed, missing)["detail"]
+    assert ig.check_claude(keyed, rejected)["state"] == "unavailable"
+    assert "test-key" not in str(ig.check_claude(keyed, rejected))
+
+    gh = s.model_copy(update={"github_token": "t", "github_repo": "acme/app"})
+    no_push = httpx.MockTransport(lambda r: httpx.Response(200, json={"permissions": {"push": False}}))
+    assert ig.check_github(gh, no_push)["state"] == "unavailable"
+    yes = httpx.MockTransport(lambda r: httpx.Response(200, json={"permissions": {"push": True}}))
+    assert ig.check_github(gh, yes)["state"] == "verified"
+    gone = httpx.MockTransport(lambda r: httpx.Response(404, json={}))
+    assert ig.check_github(gh, gone)["state"] == "unavailable"
