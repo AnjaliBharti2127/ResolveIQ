@@ -43,5 +43,6 @@ describe("statusNotes", () => {
 
   it("reports a runner that cannot isolate patches", () => {
     expect(texts(report({ sandbox: { state: "unavailable", detail: "isolation unavailable" } }))).toMatch(/Patch testing is unavailable/);
+    expect(texts(report({ sandbox: { state: "unavailable", detail: "needs Linux." } }))).toMatch(/needs Linux\.$/);
   });
 });

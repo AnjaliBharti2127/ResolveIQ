@@ -3,6 +3,9 @@ import type { IntegrationReport, WorkspaceStatus as Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { integrationsQuery } from "./Integrations";
 
+/** End a server detail with exactly one full stop. */
+const sentence = (s: string) => s.replace(/\.+$/, "") + ".";
+
 /** Notes for one line under the header: sample data, and integrations whose live check did not pass. */
 export function statusNotes(status: Status | undefined, report: IntegrationReport | undefined) {
   const notes: { text: string; warn?: boolean }[] = [];
@@ -15,10 +18,10 @@ export function statusNotes(status: Status | undefined, report: IntegrationRepor
       ? `${status.routine_model}; ${status.hard_model} after a failed fix or reopen` : status?.routine_model ?? "configured model";
     if (ai.state === "verified") notes.push({ text: `Agent replies come live from ${name} (${models}).` });
     else if (ai.state === "not_configured") notes.push({ text: `${name} is not connected, so agent runs stop with an error until an API key is set.`, warn: true });
-    else notes.push({ text: `${name} is unavailable: ${ai.detail}.`, warn: true });
+    else notes.push({ text: `${name} is unavailable: ${sentence(ai.detail)}`, warn: true });
     if (i.github.state === "not_configured") notes.push({ text: "GitHub is not connected: approved fixes stay as reviewed diffs and no pull request is opened.", warn: true });
-    else if (i.github.state === "unavailable") notes.push({ text: `GitHub is unavailable: ${i.github.detail}.`, warn: true });
-    if (i.sandbox.state !== "verified") notes.push({ text: `Patch testing is unavailable: ${i.sandbox.detail}.`, warn: true });
+    else if (i.github.state === "unavailable") notes.push({ text: `GitHub is unavailable: ${sentence(i.github.detail)}`, warn: true });
+    if (i.sandbox.state !== "verified") notes.push({ text: `Patch testing is unavailable: ${sentence(i.sandbox.detail)}`, warn: true });
   }
   return notes;
 }
