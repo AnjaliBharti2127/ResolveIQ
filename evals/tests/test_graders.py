@@ -101,3 +101,23 @@ def test_metrics_count_each_check_once_and_report_unmeasured():
     assert m["grounding_rate"]["value"] == 0.0
     assert m["clarification_on_vague_input"]["value"] is None
     assert _metrics([])["avg_cost_usd_per_case"]["value"] is None
+
+
+def test_case_grading_precedence():
+    from evals.deterministic import Case, grade_case
+    case = Case("X", "c", "t", ["a::ok", "a::bad", "a::gone", "a::skip"])
+    report = {"a::ok": {"status": "passed", "time": 0.1, "detail": ""},
+              "a::bad": {"status": "failed", "time": 0.1, "detail": "boom"},
+              "a::skip": {"status": "skipped", "time": 0, "detail": "n/a"}}
+    assert grade_case(case, report).status == "failed"
+    del report["a::bad"]
+    assert grade_case(Case("X", "c", "t", ["a::ok", "a::gone", "a::skip"]), report).status == "not_executed"
+    assert grade_case(Case("X", "c", "t", ["a::ok", "a::skip"]), report).status == "skipped"
+    assert grade_case(Case("X", "c", "t", ["a::ok"]), report).status == "passed"
+
+
+def test_suite_entry_points_exist():
+    from evals import deterministic, live
+    assert callable(deterministic.run) and callable(live.run)
+    assert len(deterministic.CASES) == 39 and len({c.id for c in deterministic.CASES}) == 39
+    assert len(live.load_cases()) == 11

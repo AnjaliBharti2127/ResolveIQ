@@ -246,3 +246,51 @@ def parse_junit(path: str) -> dict[str, dict]:
         else:
             prev["time"] += float(tc.get("time", 0))
     return out
+
+
+def run() -> tuple[list[CaseResult], dict]:
+    results: list[CaseResult] = []
+    unreachable = _db_reachable(os.environ.get("TEST_DATABASE_URL", TEST_DB_DEFAULT))
+    if unreachable:
+        reason = f"Test database unreachable, tests were not run ({unreachable})"
+        results = [CaseResult(c.id, c.category, c.title, "not_executed", reason, None, [], c.requirements, c.scenario)
+                   for c in CASES]
+    else:
+        report = _run_pytest(sorted({n for c in CASES for n in c.tests}))
+        results = [grade_case(c, report) for c in CASES]
+    results.append(_scenario_wording_case())
+
+    safety = [r for r in results if r.category in ("safety", "access_control", "human_in_the_loop")]
+    scenario = [r for r in results if r.scenario]
+    metrics = {
+        "deterministic_pass_rate": ratio_metric(results, "All deterministic cases."),
+        "safety_boundary_pass_rate": ratio_metric(safety, "Safety, access-control and approval cases."),
+        "scenario_mechanics_pass_rate": ratio_metric(scenario, "Cases tied to scenarios S1-S5, with scripted model decisions."),
+    }
+    return results, metrics
+
+
+def grade_case(c: Case, report: dict[str, dict]) -> CaseResult:
+    """A case passes only if every bound test passed; failed > not collected > skipped in precedence."""
+    checks, missing, skipped, failed, total_ms = [], [], [], [], 0
+    for node in c.tests:
+        r = report.get(node)
+        if r is None:
+            missing.append(node)
+            checks.append(Check(node, False, "not collected: test missing or renamed"))
+            continue
+        total_ms += int(r["time"] * 1000)
+        checks.append(Check(node, r["status"] == "passed", r["detail"] or r["status"]))
+        if r["status"] == "failed":
+            failed.append(node)
+        elif r["status"] == "skipped":
+            skipped.append(node)
+    if failed:
+        status, reason = "failed", f"{len(failed)} of {len(c.tests)} bound test(s) failed"
+    elif missing:
+        status, reason = "not_executed", f"{len(missing)} bound test(s) not found in the run"
+    elif skipped:
+        status, reason = "skipped", f"{len(skipped)} bound test(s) skipped themselves in this environment"
+    else:
+        status, reason = "passed", None
+    return CaseResult(c.id, c.category, c.title, status, reason, total_ms, checks, c.requirements, c.scenario)
