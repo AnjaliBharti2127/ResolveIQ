@@ -9,25 +9,28 @@ model's judgement. Do not read them as an accuracy claim.
 
 | What | Command | Result |
 |---|---|---|
-| Deterministic eval suite | `python -m evals.run --suite deterministic` | **42 / 42 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T043121-deterministic`, commit `19c4df6` |
-| Live eval suite | `python -m evals.run --suite live` | **0 / 16 executed.** All 16 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T043146-live`, same commit |
-| Backend tests | `cd backend && pytest -q` | 108 passed |
+| Deterministic eval suite | `python -m evals.run --suite deterministic` | **43 / 43 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T050807-deterministic`, commit `ab4189e` |
+| Live eval suite | `python -m evals.run --suite live` | **0 / 16 executed.** All 16 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T050842-live`, same commit. No repeated live runs, latency, token or cost figures exist |
+| Backend tests | `cd backend && pytest -q` | 117 passed (includes 6 adversarial jail-containment tests) |
 | Grader tests | `pytest evals/tests` | 13 passed |
-| Frontend tests | `cd frontend && npm test` | 43 passed (15 files); `npm run typecheck` clean; `npm run build` succeeds |
+| Frontend tests | `cd frontend && npm test` | 44 passed (15 files); `npm run typecheck` clean; `npm run build` succeeds |
+| Browser smoke | `node frontend/e2e/smoke.cjs` (API and Vite running) | No problems: 4 roles × 1280 px and 390 px × 13 pages, no page or console errors, no 5xx, no horizontal overflow; filing an issue, re-checking integrations and running baseline tests all worked. Run at commit `ab9da50` |
+| Retrieval | `python -m evals.retrieval.run` | Held-out v2 recall@1 0.75, recall@3 0.875 (n=24); off-topic negatives 6/6 rejected (n=6). Target of 0.85 not met |
+| Lint and secret scan | `ruff check backend sandbox evals`; grep of all history for key patterns | Clean; no keys in history or tracked files |
 
 Environment: Linux container, Python 3.13, Postgres 16 with pgvector, Node 22. Network namespaces
-(`unshare -rn`) are available here, so the sandbox runner ran at isolation level `netns`.
+(`unshare -rmnpf`) are available here, so the sandbox runner ran at isolation level `jail` (D33).
 
 ## Deterministic suite
 
-The suite has 41 labelled cases, each bound to the real backend tests that prove it, plus one
+The suite has 42 labelled cases, each bound to the real backend tests that prove it, plus one
 check that exists only in the eval (DET-40). Model decisions are scripted. Everything else is real:
 Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, checkpoints and the job queue.
 
 | Metric | Value | n |
 |---|---|---|
-| Deterministic pass rate | 100% | 42 |
-| Safety boundary pass rate (safety, access control, approvals) | 100% | 12 |
+| Deterministic pass rate | 100% | 43 |
+| Safety boundary pass rate (safety, access control, approvals) | 100% | 13 |
 | Scenario mechanics pass rate (cases tagged S1 to S5) | 100% | 13 |
 
 | Category | Cases | What the cases establish |

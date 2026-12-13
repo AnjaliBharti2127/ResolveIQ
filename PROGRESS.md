@@ -7,13 +7,15 @@ What is and is not proven is in `docs/EVALUATION_REPORT.md` and `docs/KNOWN_LIMI
 
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `cd backend && pytest -q` | 108 passed |
+| Backend tests | `cd backend && pytest -q` | 117 passed |
 | Grader tests | `pytest evals/tests` (repo root) | 13 passed |
-| Frontend | `cd frontend && npm test && npm run typecheck && npm run build` | 43 passed (15 files), typecheck clean, build succeeds |
-| Deterministic eval | `python -m evals.run --suite deterministic` | 42/42 passed |
+| Frontend | `cd frontend && npm test && npm run typecheck && npm run build` | 44 passed (15 files), typecheck clean, build succeeds |
+| Browser smoke | `node frontend/e2e/smoke.cjs` | 4 roles × desktop/mobile × 13 pages, no problems |
+| Deterministic eval | `python -m evals.run --suite deterministic` | 43/43 passed (run `20261213T050807`) |
 | Live eval (Claude) | `python -m evals.run --suite live` | 16/16 **not executed**: no `ANTHROPIC_API_KEY` |
-| Retrieval eval | `python -m evals.retrieval.run` | held-out recall@1 0.70, recall@3 1.00 (n=10) |
-| Docker images | `deploy/api.Dockerfile`, `deploy/runner.Dockerfile` | built and smoke-tested locally earlier in this round (API ready; runner refuses without netns, 401 without token) |
+| Retrieval eval | `python -m evals.retrieval.run` | held-out v2 recall@1 0.75, recall@3 0.875 (n=24); negatives 6/6 rejected. Target 0.85 **not met** |
+| Sandbox jail | `pytest tests/test_sandbox_containment.py` | 6 adversarial probes contained (fs, pid, env, ro paths, memory, fork bomb) |
+| Lint / secrets | `ruff check backend sandbox evals`; history grep | clean |
 
 ## Done in the refinement rounds
 
@@ -27,17 +29,23 @@ What is and is not proven is in `docs/EVALUATION_REPORT.md` and `docs/KNOWN_LIMI
   prompt injection, and a requester trying to approve on their own say-so. Expected facts are graded.
 - Deployment config: Dockerfiles, `render.yaml`, `frontend/vercel.json`, requirements manifests.
 
+- Final round: patched tests run in a namespace jail as uid 65534 (D33); evidence verdicts and a sufficiency gate
+  before PR approval (D34); real integration health checks shown in Settings (D35); GloVe retrieval tried and
+  rejected on held-out data (D36); browser smoke test; ruff lint.
+
 ## Blocked (needs the owner)
 
 1. **Claude API key.** `api.anthropic.com` is reachable, but the session has no key. Add `ANTHROPIC_API_KEY` as
    an environment variable in the cloud environment's settings, then start a **new** session (a running
    session does not pick it up).
 2. **GitHub repository.** The repo has no remote. It needs the owner's go-ahead to create one and push.
-   For the agent's own pull requests, the app also needs `GITHUB_TOKEN` and `GITHUB_REPO` (a fine-grained token
+   For the agent's own pull requests, the app also needs `RESOLVEIQ_GITHUB_TOKEN` and `GITHUB_REPO` (a fine-grained token
    with contents and pull-request write on a test repository).
 3. **Hosting.** `api.render.com`, `api.vercel.com` and `api.supabase.com` are refused by this environment's
    network policy. Either deploy from the dashboards (steps in `docs/DEPLOYMENT.md`) or allow those hosts and
    provide tokens.
+4. **Runner host.** The jail needs user namespaces; Render web services do not provide them. Run the runner on a
+   VM or Fly.io Machine and check `/health` reports `"jail": true` (`docs/DEPLOYMENT.md`).
 
 ## Next steps for a session that has the key
 
