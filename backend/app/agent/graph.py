@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from app import audit
 from app.agent import executor, llm, policy
 from app.agent.case_file import merge_outcome, new_case_file, open_questions
-from app.agent.grounding import weakly_related
+from app.agent.grounding import assess, by_verdict
 from app.agent.prompts import BUDGET_PROMPT, CONTINUE_PROMPT, CORRECTION_PROMPT, SYSTEM_PROMPT, build_briefing
 from app.agent.schemas import OUTCOME_SCHEMA, AgentOutcome
 from app.config import get_settings
@@ -296,9 +296,17 @@ def apply(db, run: AgentRun, issue: Issue, outcome: AgentOutcome, state: RunStat
         elif latest is None or latest.label != c.label:
             grounded = [r for r in c.evidence_ids if r in valid_refs]
             ungrounded = [r for r in c.evidence_ids if r not in valid_refs]
-            if weak := weakly_related(db, issue.id, c.rationale, grounded):
+            check = assess(db, issue.id, c.rationale, grounded)
+            if weak := by_verdict(check, "irrelevant"):
                 report["weakly_related_refs"] = weak
                 warnings.append(f"Cited evidence shares little with the classification rationale: {', '.join(weak)}")
+            if old := by_verdict(check, "outdated"):
+                report["outdated_refs"] = old
+                warnings.append(f"The classification relies on superseded policy: {', '.join(old)}")
+            if check["unverified_numbers"]:
+                report["unverified_numbers"] = check["unverified_numbers"]
+                warnings.append("The rationale states numbers no cited tool output shows: "
+                                + ", ".join(check["unverified_numbers"]))
             reason = c.change_reason
             if latest is not None and not reason:
                 reason = "No reason given by the agent"

@@ -54,6 +54,8 @@ a reproduction patch that only adds a regression test (tests/test_regression_*.p
 suite; it should fail for the right reason. Then propose a fix (include the regression test in the fix \
 patch), apply it and run the full suite. If tests fail, read the failure, reassess the root cause and try \
 a different fix within your attempt budget. When the suite passes, request create_pull_request approval. \
+The fix's root cause must cite evidence from at least two kinds of source (for example logs and the database), \
+from current rules only, and any figure it states must appear in a tool output; otherwise approval is refused. \
 If you cannot fix it safely, escalate with a complete report.
 5. For feature and enhancement requests: understand the business problem, who is affected, the current \
 workflow, what success looks like, and constraints. Check what already exists (retrieve_business_rules, \

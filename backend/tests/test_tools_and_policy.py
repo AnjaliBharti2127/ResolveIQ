@@ -255,8 +255,19 @@ def test_tool_crash_is_recorded_and_reported_safely(ctx_factory, monkeypatch):
 
 
 # ------------------------------------------------------------------ approvals + PR
+GROUNDED_ROOT_CAUSE = ("The dashboard summary adds REVERSED transactions to total collected, so the total "
+                       "disagrees with the reconciliation ledger and the SUCCESS-only sum in the database")
+
+
 def _passing_patch(ctx):
-    _, good = _propose(ctx, [REGRESSION_TEST, CORRECT_FIX, CORRECT_FIX_COUNT])
+    call(ctx, "search_application_logs", {"event": "reconciliation_mismatch"})                       # E1
+    call(ctx, "query_readonly_database", {                                                           # E2
+        "sql": "SELECT status, SUM(amount_paise) FROM transactions WHERE business_date='2026-12-10' GROUP BY status",
+        "purpose": "totals by status"})
+    _, good = call(ctx, "propose_code_patch", {"purpose": "fix", "root_cause": GROUNDED_ROOT_CAUSE,
+                                               "evidence_ids": ["E1", "E2"],
+                                               "edits": [REGRESSION_TEST, CORRECT_FIX, CORRECT_FIX_COUNT]})
+    assert "evidence_check" not in good["result"], good["result"]
     pid = good["result"]["patch_id"]
     call(ctx, "apply_patch_to_isolated_workspace", {"patch_id": pid})
     call(ctx, "run_test_suite", {"patch_id": pid, "selection": None})
@@ -358,7 +369,38 @@ def test_cited_evidence_unrelated_to_the_root_cause_is_flagged(ctx_factory):
                                                "evidence_ids": ["E1", "E2"], "edits": [CORRECT_FIX]})
     scores = relevance(ctx.db, ctx.issue.id, root_cause, ["E1", "E2"])
     assert scores["E1"] > 0.15 > scores["E2"]
-    assert body["result"]["weakly_related_evidence_ids"] == ["E2"]
+    assert body["result"]["evidence_check"] == {"irrelevant": ["E2"]}
     _, body = call(ctx, "propose_code_patch", {"purpose": "fix", "root_cause": root_cause,
                                                "evidence_ids": ["E1"], "edits": [CORRECT_FIX]})
-    assert "weakly_related_evidence_ids" not in body["result"]
+    assert "evidence_check" not in body["result"]
+
+
+def test_pull_request_approval_needs_verified_multi_source_evidence(ctx_factory):
+    ctx = ctx_factory(org_settings={"github_enabled": True})
+    call(ctx, "search_application_logs", {"event": "reconciliation_mismatch"})                       # E1 only
+    _, p = call(ctx, "propose_code_patch", {"purpose": "fix", "root_cause": GROUNDED_ROOT_CAUSE + " by 999999 rupees",
+                                            "evidence_ids": ["E1"], "edits": [REGRESSION_TEST, CORRECT_FIX, CORRECT_FIX_COUNT]})
+    assert p["result"]["evidence_check"] == {"unverified_numbers": ["999999"]}  # invented figure flagged at once
+    pid = p["result"]["patch_id"]
+    call(ctx, "apply_patch_to_isolated_workspace", {"patch_id": pid})
+    call(ctx, "run_test_suite", {"patch_id": pid, "selection": None})
+    out, body = call(ctx, "request_human_approval", {"kind": "create_pull_request", "patch_id": pid, "summary": "PR"})
+    assert out.status == "failed"
+    assert "1 kind(s) of source" in body["error"] and "999999" in body["error"]
+    assert ctx.db.scalar(select(Approval)) is None  # nothing reached a human on unverified grounds
+
+
+def test_superseded_rule_cited_as_support_is_flagged(ctx_factory):
+    from app.agent.grounding import assess, sufficiency
+    from app.models import KnowledgeDocument
+    ctx = ctx_factory()
+    call(ctx, "retrieve_business_rules", {"query": "calling hours restriction after 7 PM", "include_superseded": True})
+    ev = ctx.db.scalar(select(Evidence).where(Evidence.issue_id == ctx.issue.id))
+    old = ctx.db.scalar(select(KnowledgeDocument).where(KnowledgeDocument.rule_key == "BR-CALL-001",
+                                                         KnowledgeDocument.version == 1))
+    ev.knowledge_id = old.id  # as if the model leaned on the superseded version
+    ctx.db.flush()
+    report = assess(ctx.db, ctx.issue.id, "Calls are allowed until 21:00 under the calling window rule", ["E1"])
+    assert report["refs"]["E1"]["verdict"] == "outdated"
+    assert any("superseded" in p for p in sufficiency(report))
+

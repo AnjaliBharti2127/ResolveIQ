@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app.agent.grounding import weakly_related
+from app.agent.grounding import assess, by_verdict
 from app.models import Evidence, PatchProposal
 from app.tools.registry import ToolContext, ToolError, ToolResult, ToolSpec, register
 from app.tools.runner_client import get_runner, validate_edits
@@ -63,7 +63,9 @@ def propose_code_patch(ctx: ToolContext, args: PatchIn) -> ToolResult:
     if not cited:
         raise ToolError("A patch must cite at least one recorded evidence id. Recorded so far: "
                         f"{', '.join(sorted(recorded, key=lambda r: int(r[1:]))) or 'none — investigate first'}")
-    weak = weakly_related(ctx.db, ctx.issue.id, args.root_cause, cited)
+    check = assess(ctx.db, ctx.issue.id, args.root_cause, cited)
+    flags = {k: v for k, v in {"irrelevant": by_verdict(check, "irrelevant"), "outdated": by_verdict(check, "outdated"),
+                               "unverified_numbers": check["unverified_numbers"]}.items() if v}
     attempt = (ctx.db.scalar(select(func.max(PatchProposal.attempt)).where(PatchProposal.issue_id == ctx.issue.id)) or 0) + 1
     diff = _diff(edits)
     patch = PatchProposal(org_id=ctx.org_id, issue_id=ctx.issue.id, run_id=ctx.run_id, attempt=attempt,
@@ -79,9 +81,10 @@ def propose_code_patch(ctx: ToolContext, args: PatchIn) -> ToolResult:
     return ToolResult({"patch_id": str(patch.id), "attempt": attempt, "purpose": args.purpose,
                        "files": sorted({e["path"] for e in edits}), "lines_added": added, "lines_removed": removed,
                        **({"ignored_evidence_ids": ignored} if ignored else {}),
-                       **({"weakly_related_evidence_ids": weak,
-                           "relevance_note": "These cited items share little with the stated root cause; "
-                                             "cite the evidence that shows it."} if weak else {}),
+                       **({"evidence_check": flags,
+                           "evidence_note": "Fix these before asking for approval: cite evidence that shows the "
+                                            "root cause, from current rules, with numbers taken from tool "
+                                            "outputs."} if flags else {}),
                        "next": "call apply_patch_to_isolated_workspace, then run_test_suite"},
                       f"Proposed {args.purpose} patch #{attempt} touching {', '.join(sorted({e['path'] for e in edits}))}")
 

@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import audit
+from app.agent.grounding import assess, sufficiency
 from app.models import Approval, Evidence, Issue, Membership, Message, PatchProposal
 from app.services import approvals, followups
 from app.services.github import GitHub, GitHubError
@@ -30,6 +31,11 @@ def request_human_approval(ctx: ToolContext, args: ApprovalIn) -> ToolResult:
         if patch.purpose != "fix" or patch.status != "tests_passed":
             raise ToolError(f"Only a fix patch whose tests passed can be submitted for PR approval "
                             f"(patch #{patch.attempt} is {patch.purpose}/{patch.status})")
+        problems = sufficiency(assess(ctx.db, ctx.issue.id, patch.root_cause, patch.evidence_refs or []))
+        if problems:
+            raise ToolError("The root cause is not verified well enough to ask for a pull request: "
+                            + "; ".join(problems) + ". Investigate further and propose a patch that cites it, "
+                            "or escalate with what you have.")
         subject_type, subject_id = "patch_proposal", patch.id
     else:
         subject_type, subject_id = "issue", ctx.issue.id

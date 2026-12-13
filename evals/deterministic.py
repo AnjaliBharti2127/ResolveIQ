@@ -56,10 +56,12 @@ CASES: list[Case] = [
          t(A, "test_human_classification_is_not_silently_overridden") + t(D, "test_human_classification_override_is_recorded_everywhere"),
          ["B3", "F5", "T5"]),
     Case("DET-05", "classification", "Evidence ids the model invents are flagged and stripped, a patch must cite real "
-         "evidence, and evidence unrelated to the claim is warned about",
+         "evidence, unrelated or superseded evidence and unverified numbers are flagged, and a PR needs two kinds of source",
          t(A, "test_invented_evidence_is_flagged_not_trusted", "test_classification_citing_unrelated_evidence_is_warned_not_blocked")
          + t(CF, "test_ungrounded_evidence_references_are_stripped")
-         + t(T, "test_patch_must_cite_recorded_evidence", "test_cited_evidence_unrelated_to_the_root_cause_is_flagged"),
+         + t(T, "test_patch_must_cite_recorded_evidence", "test_cited_evidence_unrelated_to_the_root_cause_is_flagged",
+             "test_pull_request_approval_needs_verified_multi_source_evidence",
+             "test_superseded_rule_cited_as_support_is_flagged"),
          ["B2", "C5"]),
     Case("DET-06", "outcome_rules", "Backend outcome rules override the model's proposed action",
          t(A, "test_outcome_rules_decide_not_the_model"), ["T2", "C10", "C11"]),

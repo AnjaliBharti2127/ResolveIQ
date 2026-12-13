@@ -184,3 +184,17 @@ a process that holds `CAP_SYS_CHROOT` in its namespace; `pivot_root` plus detach
 **Cost.** Needs unprivileged user namespaces. Docker's default seccomp profile and most PaaS hosts block them,
 so there the runner refuses unless weaker isolation is allowed.
 
+### D34 — Evidence gets a verdict, numbers are checked, and a pull request needs corroboration
+**Decision.** `grounding.assess()` gives each cited item a verdict: `outdated` (a knowledge document that is not
+the current version), `irrelevant` (similarity below the D32 floor) or `supporting`. Every number of three or
+more digits in the claim must appear in a cited item's tool output, in rupees or paise; tool inputs do not
+count, so a figure the model typed into its own query cannot verify itself. Classifications get warnings for
+each problem. `request_human_approval` for a pull request refuses unless the patch's root cause has supporting
+evidence from at least two kinds of source (logs, API, database, source, tests, knowledge), cites no superseded
+policy and states no unverified number. The refusal is a tool error the model sees and the timeline records.
+**Why.** Similarity alone (D32) let a superseded rule or an invented figure pass as support. Requiring two kinds
+of source is the "correlate evidence" step an engineer would expect before reviewing a fix.
+**Limits.** Deterministic, not entailment. Contradiction is detected only through numbers and policy versions.
+An LLM verifier for claim/evidence pairs was considered and rejected for now: it cannot be evaluated without
+live runs, and it would be the model checking itself.
+
