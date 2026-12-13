@@ -13,7 +13,7 @@ export function statusNotes(status: Status | undefined, report: IntegrationRepor
   const i = report?.integrations;
   if (i) {
     const ai = i.ai;
-    const name = status?.ai_provider === "anthropic" ? "Claude" : "Gemini";
+    const name = { groq: "Groq", gemini: "Gemini", anthropic: "Claude" }[status?.ai_provider ?? "groq"];
     const models = status && status.hard_model !== status.routine_model
       ? `${status.routine_model}; ${status.hard_model} after a failed fix or reopen` : status?.routine_model ?? "configured model";
     if (ai.state === "verified") notes.push({ text: `Agent replies come live from ${name} (${models}).` });

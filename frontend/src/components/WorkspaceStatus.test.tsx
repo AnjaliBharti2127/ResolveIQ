@@ -35,6 +35,12 @@ describe("statusNotes", () => {
     expect(live).not.toMatch(/Sample workspace|GitHub/);
   });
 
+  it("names Groq when Groq is the selected provider", () => {
+    const live = texts(report({ ai: { state: "verified", detail: "ok" } }),
+      { ...status, ai_provider: "groq", routine_model: "openai/gpt-oss-120b", hard_model: "openai/gpt-oss-120b" });
+    expect(live).toMatch(/live from Groq \(openai\/gpt-oss-120b\)/);
+  });
+
   it("names Claude and both routed models when Claude is the selected provider", () => {
     const live = texts(report({ ai: { state: "verified", detail: "ok" } }),
       { ...status, ai_provider: "anthropic", routine_model: "claude-sonnet-5-5", hard_model: "claude-opus-5-5" });

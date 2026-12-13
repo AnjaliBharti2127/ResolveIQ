@@ -33,9 +33,14 @@ What is and is not proven is in `docs/EVALUATION_REPORT.md` and `docs/KNOWN_LIMI
   before PR approval (D34); real integration health checks shown in Settings (D35); GloVe retrieval tried and
   rejected on held-out data (D36); browser smoke test; ruff lint.
 
+- Providers: Groq `openai/gpt-oss-120b` is the default (D38); Gemini (D37) and Claude are optional. Real Gemini
+  runs happened (quota 20/day on 3.8 Flash, see KNOWN_LIMITATIONS 1a); Groq has offline tests only so far.
+
 ## Blocked (needs the owner)
 
-1. **Claude API key.** `api.anthropic.com` is reachable, but the session has no key. Add `ANTHROPIC_API_KEY` as
+0. **Groq key.** Put `GROQ_API_KEY` in `backend/.env` and run `cd backend && python -m scripts.ai_smoke`
+   (add `--issue NW-1` with the backend running). Record the printed limits and results here.
+1. **Claude API key (optional provider).** `api.anthropic.com` is reachable, but the session has no key. Add `ANTHROPIC_API_KEY` as
    an environment variable in the cloud environment's settings, then start a **new** session (a running
    session does not pick it up).
 2. **GitHub repository.** The repo has no remote. It needs the owner's go-ahead to create one and push.

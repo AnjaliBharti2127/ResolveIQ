@@ -13,6 +13,16 @@ system handles a given decision correctly. What is not proven is that Claude mak
 asking the right question, reading logs well, choosing the correct fix. To remove this limitation, run
 `python -m evals.run --suite live` with a key, several times.
 
+**1a. Model providers: Groq is integrated but was not called from the build environment.**
+Groq (`openai/gpt-oss-120b`) is the default provider (D38), with Gemini (D37) and Claude optional. The Groq adapter
+is covered by offline tests that use the real SDK types and errors, but no request reached the live Groq API from
+the build environment (no key there, and `api.groq.com` is blocked by its network policy). Run
+`cd backend && python -m scripts.ai_smoke` locally: it lists the models, prints the real rate-limit headers, and
+checks a tool round trip and strict structured output. On Gemini the agent did run for real: the key's free tier
+allowed 20 requests a day for `gemini-3.8-flash`, steps took 5 to 240 s, and two NW-1 runs ended on a 503 overload
+and then the daily quota, both reported as errors. The rate limiter is per process; several backend processes
+sharing one key would each apply the limits separately, and the server's 429s remain the backstop.
+
 **2. Supabase Auth has not been exercised against a real project.**
 JWT verification is unit-tested for both HS256 and JWKS, using keys generated in the test. The browser sign-in
 flow against Supabase has not been run. Dev auth mode, which production refuses, was used for end-to-end checks.

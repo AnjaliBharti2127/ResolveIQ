@@ -26,9 +26,28 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
 
     # --- LLM ---
-    # Which provider runs the agent (D37). Gemini is the default (free tier); Claude stays available.
+    # Which provider runs the agent (D37, D38). Groq is the default; Gemini and Claude stay available.
     # There is no automatic fallback between providers: a failing provider fails the run visibly.
-    ai_provider: Literal["gemini", "anthropic"] = "gemini"
+    ai_provider: Literal["groq", "gemini", "anthropic"] = "groq"
+
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_model_hard: str = ""              # empty: same as groq_model
+    # Same-provider model used only when the primary's daily quota is used up or it is unavailable. Empty: none.
+    groq_fallback_model: str = ""
+    groq_reasoning_effort: Literal["low", "medium", "high"] = "medium"
+    groq_timeout_s: float = 60.0           # per HTTP attempt
+    groq_max_retries: int = 3
+    groq_retry_max_wait_s: float = 90.0    # total wait per call (backoff + rate-limit waits), inside the job lease
+    # Client-side limits applied before sending. The server's x-ratelimit headers replace TPM and the daily
+    # request count once a response has been seen; RPM is not reported in headers, so it is configured.
+    groq_rpm: int = 30
+    groq_tpm: int = 8000
+    groq_max_output_tokens: int = 4096     # caps max_tokens per call (output counts toward TPM)
+    groq_old_tool_result_chars: int = 1500 # tool results before the latest turn are clipped to this (full text is evidence)
+    groq_free_tier: bool = True
+    groq_price_in_per_mtok: float = 0.0
+    groq_price_out_per_mtok: float = 0.0
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
     gemini_model_hard: str = ""            # empty: same as gemini_model
@@ -84,23 +103,28 @@ class Settings(BaseSettings):
     def _blank_model_means_default(self) -> "Settings":
         if not self.gemini_model.strip():
             self.gemini_model = "gemini-3.8-flash"
+        if not self.groq_model.strip():
+            self.groq_model = "openai/gpt-oss-120b"
         return self
 
     # Provider-neutral views used by the agent, health checks and the UI.
     @property
     def llm_api_key(self) -> str:
-        return self.gemini_api_key if self.ai_provider == "gemini" else self.anthropic_api_key
+        return {"groq": self.groq_api_key, "gemini": self.gemini_api_key}.get(self.ai_provider,
+                                                                            self.anthropic_api_key)
 
     @property
     def llm_key_name(self) -> str:
-        return "GEMINI_API_KEY" if self.ai_provider == "gemini" else "ANTHROPIC_API_KEY"
+        return {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY"}.get(self.ai_provider, "ANTHROPIC_API_KEY")
 
     @property
     def routine_model(self) -> str:
-        return self.gemini_model if self.ai_provider == "gemini" else self.anthropic_model
+        return {"groq": self.groq_model, "gemini": self.gemini_model}.get(self.ai_provider, self.anthropic_model)
 
     @property
     def hard_model(self) -> str:
+        if self.ai_provider == "groq":
+            return self.groq_model_hard.strip() or self.groq_model
         if self.ai_provider == "gemini":
             return self.gemini_model_hard.strip() or self.gemini_model
         return self.anthropic_model_hard

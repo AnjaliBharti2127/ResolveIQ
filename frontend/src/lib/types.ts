@@ -18,7 +18,7 @@ export interface Me {
 /** What is real in this workspace: sample data and which integrations are actually connected. */
 export interface WorkspaceStatus {
   sample_data: boolean;
-  ai_provider: "gemini" | "anthropic";
+  ai_provider: "groq" | "gemini" | "anthropic";
   ai_configured: boolean;
   routine_model: string;
   hard_model: string;

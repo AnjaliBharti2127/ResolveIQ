@@ -288,7 +288,7 @@ def test_missing_api_key_fails_explicitly(make_issue):
     issue = make_issue()
     drain()
     run = runs(issue["id"])[0]
-    assert run.status == "failed" and "GEMINI_API_KEY is not configured" in run.error and "ANTHROPIC" not in run.error
+    assert run.status == "failed" and "GROQ_API_KEY is not configured" in run.error and "ANTHROPIC" not in run.error
     with session_scope() as db:
         assert db.scalar(select(func.count()).select_from(LlmCall)) == 0  # nothing was sent anywhere
 
@@ -573,15 +573,20 @@ def test_routine_model_by_default_stronger_model_once_a_fix_failed(agent, make_i
     assert llm.calls and llm.calls[-1]["requested_model"] == s.hard_model
     from app.config import Settings
     defaults = Settings.model_fields
-    assert defaults["ai_provider"].default == "gemini"
+    assert defaults["ai_provider"].default == "groq"
+    assert defaults["groq_model"].default == "openai/gpt-oss-120b"
     assert defaults["anthropic_model"].default == "claude-sonnet-5-5"
     assert defaults["anthropic_model_hard"].default == "claude-opus-5-5"
     claude = Settings(_env_file=None, ai_provider="anthropic")
     assert (claude.routine_model, claude.hard_model, claude.llm_key_name) == (
         "claude-sonnet-5-5", "claude-opus-5-5", "ANTHROPIC_API_KEY")
+    groq = Settings(_env_file=None, ai_provider="groq", groq_model="openai/gpt-oss-120b", groq_model_hard="")
+    assert (groq.routine_model, groq.hard_model, groq.llm_key_name) == (
+        "openai/gpt-oss-120b", "openai/gpt-oss-120b", "GROQ_API_KEY")
     gem = Settings(_env_file=None, ai_provider="gemini", gemini_model="gemini-x", gemini_model_hard="")
     assert (gem.routine_model, gem.hard_model) == ("gemini-x", "gemini-x")
-    assert Settings(_env_file=None, gemini_model="gemini-x", gemini_model_hard="gemini-y").hard_model == "gemini-y"
+    assert Settings(_env_file=None, ai_provider="gemini", gemini_model="gemini-x",
+                    gemini_model_hard="gemini-y").hard_model == "gemini-y"
 
 
 def test_classification_citing_unrelated_evidence_is_warned_not_blocked(agent, make_issue):

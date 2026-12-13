@@ -124,7 +124,7 @@ def test_me_reports_sample_data_and_integration_status(api):
     assert ws["sample_data"] is True  # the seeded organisations are labelled as sample data
     assert set(ws) == {"sample_data", "ai_provider", "ai_configured", "routine_model", "hard_model",
                        "github_configured", "sandbox_mode"}
-    assert ws["ai_provider"] == "gemini" and ws["ai_configured"] is False  # tests run without a key
+    assert ws["ai_provider"] == "groq" and ws["ai_configured"] is False  # tests run without a key
     assert isinstance(ws["github_configured"], bool)
 
 
@@ -136,8 +136,8 @@ def test_integration_checks_report_real_reachability(api, monkeypatch):
     s = get_settings()
     body = api.as_("riya").get("/integrations?refresh=true").json()["integrations"]
     assert body["database"]["state"] == "verified"
-    assert body["ai"] == {"state": "not_configured", "provider": "gemini",
-                          "detail": "GEMINI_API_KEY is not set; agent runs fail with an explicit error"}
+    assert body["ai"] == {"state": "not_configured", "provider": "groq",
+                          "detail": "GROQ_API_KEY is not set; agent runs fail with an explicit error"}
     assert body["sandbox"]["state"] == "verified" and body["sandbox"]["isolation"] == "jail"
 
     ok = httpx.MockTransport(lambda r: httpx.Response(200, json={"id": r.url.path.rsplit("/", 1)[-1]}))
@@ -149,7 +149,20 @@ def test_integration_checks_report_real_reachability(api, monkeypatch):
     assert ig.check_claude(keyed, rejected)["state"] == "unavailable"
     assert "test-key" not in str(ig.check_claude(keyed, rejected))
 
-    gem = s.model_copy(update={"gemini_api_key": "gem-key", "gemini_model": "gemini-a", "gemini_model_hard": "gemini-b"})
+    grq = s.model_copy(update={"ai_provider": "groq", "groq_api_key": "grq-key", "groq_model": "openai/gpt-oss-120b",
+                               "groq_model_hard": "", "groq_fallback_model": "openai/gpt-oss-20b"})
+    gseen = []
+    def groq_ok(r):
+        gseen.append((r.url.path, r.headers.get("authorization")))
+        return httpx.Response(200, json={})
+    assert ig.check_ai(grq, httpx.MockTransport(groq_ok))["state"] == "verified"
+    assert gseen == [("/openai/v1/models/openai/gpt-oss-120b", "Bearer grq-key"),
+                     ("/openai/v1/models/openai/gpt-oss-20b", "Bearer grq-key")]   # metadata only, no completion
+    no_20b = httpx.MockTransport(lambda r: httpx.Response(404 if r.url.path.endswith("20b") else 200, json={}))
+    assert "openai/gpt-oss-20b (fallback)" in ig.check_ai(grq, no_20b)["detail"]
+    assert "grq-key" not in str(ig.check_ai(grq, httpx.MockTransport(lambda r: httpx.Response(401, json={}))))
+
+    gem = s.model_copy(update={"ai_provider": "gemini", "gemini_api_key": "gem-key", "gemini_model": "gemini-a", "gemini_model_hard": "gemini-b"})
     seen = []
     def gem_ok(r):
         seen.append((r.url.path, r.headers.get("x-goog-api-key")))

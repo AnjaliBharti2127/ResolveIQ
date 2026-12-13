@@ -2,7 +2,8 @@
 
 The conversation is kept in one provider-neutral shape (role + content blocks: text, tool_use,
 tool_result), which is what the graph, the checkpoints and the tests see. Each provider adapter
-translates it on the way in and out. Gemini is the default provider (D37); Claude is optional.
+translates it on the way in and out. Groq is the default provider (D38, `groq_llm.py`); Gemini (D37) and
+Claude are optional.
 There is no fallback from one provider to the other.
 
 Claude design notes (DECISION_LOG D15, D22):
@@ -69,15 +70,20 @@ class LLM(Protocol):
                max_tokens: int, model: str | None = None) -> LLMResponse: ...
 
 
-def cost_usd(model: str, u: Usage, default_model: str) -> Decimal:
+def cost_usd(model: str, u: Usage, default_model: str, provider: str | None = None) -> Decimal:
     if not (u.input_tokens or u.output_tokens or u.cache_read_tokens or u.cache_write_tokens):
         return Decimal(0)
+    s = get_settings()
+    free_priced = None
     if model.startswith("gemini"):
-        s = get_settings()
-        if s.gemini_free_tier:
-            return Decimal(0)     # free tier: Google does not bill these calls (tokens are still recorded)
-        total = ((u.input_tokens + u.cache_read_tokens) * s.gemini_price_in_per_mtok
-                 + u.output_tokens * s.gemini_price_out_per_mtok) / 1_000_000
+        free_priced = (s.gemini_free_tier, s.gemini_price_in_per_mtok, s.gemini_price_out_per_mtok)
+    elif provider == "groq" or (provider is None and s.ai_provider == "groq" and not model.startswith("claude")):
+        free_priced = (s.groq_free_tier, s.groq_price_in_per_mtok, s.groq_price_out_per_mtok)
+    if free_priced is not None:
+        free, pin, pout = free_priced
+        if free:
+            return Decimal(0)     # free tier: the provider does not bill these calls (tokens are still recorded)
+        total = ((u.input_tokens + u.cache_read_tokens) * pin + u.output_tokens * pout) / 1_000_000
         return Decimal(str(round(total, 6)))
     price = PRICES.get(model)
     if price is None:
@@ -248,7 +254,8 @@ class GeminiLLM:
 
     def _config(self, system, tools, output_schema, max_tokens):
         from google.genai import types
-        cfg = dict(system_instruction=system, max_output_tokens=max_tokens,
+        # automatic_continuation off: the SDK would otherwise send extra requests inside one call (quota, time).
+        cfg = dict(system_instruction=system, max_output_tokens=max_tokens, automatic_continuation=False,
                    thinking_config=types.ThinkingConfig(thinking_level=self.settings.gemini_thinking_level))
         if tools:
             cfg["tools"] = [types.Tool(function_declarations=[
@@ -345,6 +352,9 @@ def get_llm(settings: Settings | None = None) -> LLM:
     settings = settings or get_settings()
     if _factory:
         return _factory(settings)
+    if settings.ai_provider == "groq":
+        from app.agent.groq_llm import GroqLLM
+        return GroqLLM(settings)
     return GeminiLLM(settings) if settings.ai_provider == "gemini" else AnthropicLLM(settings)
 
 
@@ -379,7 +389,7 @@ def call(llm: LLM, *, org_id, issue_id, run_id, purpose: str, system: str, messa
         db.add(LlmCall(org_id=org_id, run_id=run_id, issue_id=issue_id, purpose=purpose, model=model,
                        input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
                        cache_read_tokens=usage.cache_read_tokens, cache_write_tokens=usage.cache_write_tokens,
-                       cost_usd=cost_usd(model, usage, settings.anthropic_model), latency_ms=latency,
+                       cost_usd=cost_usd(model, usage, settings.anthropic_model, settings.ai_provider), latency_ms=latency,
                        stop_reason=resp.stop_reason if resp else None, error=error))
     log.info("llm_call", extra={"purpose": purpose, "model": model, "latency_ms": latency,
                                 "input_tokens": usage.input_tokens, "output_tokens": usage.output_tokens,

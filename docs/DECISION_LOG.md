@@ -250,3 +250,30 @@ nothing above `agent/llm.py` changed except model routing reading `routine_model
 - No fallback: a missing or failing Gemini key fails the run visibly. It never falls back to Claude, which would
   cost money, and the health check only checks the selected provider (model metadata lookups, no generation).
 - `gemini_thinking_level=low` by default to save tokens and latency on the free tier.
+
+### D38 — Groq (openai/gpt-oss-120b) becomes the default provider
+Gemini's free tier allowed 20 requests a day for `gemini-3.8-flash` on the owner's key, and agent steps took
+5 to 240 s, so a single issue could use most of a day's quota. The owner chose Groq with `openai/gpt-oss-120b`.
+`app/agent/groq_llm.py` adds it behind the same provider-neutral interface; Gemini and Claude stay selectable.
+
+- Tool calls are OpenAI-style functions, several per reply, kept in order; results go back as `tool` messages
+  matched by id. Groq does not combine structured outputs with tool use, so with tools the outcome schema is one
+  more function, `submit_outcome`; calling it ends the turn and its arguments are the outcome JSON. An outcome
+  submitted alongside other tool calls is dropped until those tools have run. Without tools (PRD drafting) the
+  schema is enforced with `response_format` json_schema in strict mode (supported on gpt-oss-120b).
+- Rate limits: a per-model client-side limiter (requests and tokens per minute) runs before every send, using
+  `GROQ_RPM`/`GROQ_TPM` until the server's `x-ratelimit-*` headers replace TPM and the daily request count.
+  A request that can never fit fails at once; a wait longer than `GROQ_RETRY_MAX_WAIT_S` fails visibly.
+  It is per process, which matches how the API process runs the job worker.
+- Errors: 429 honours `retry-after`; a daily quota (RPD/TPD) fails fast and is remembered until it resets, or
+  moves to `GROQ_FALLBACK_MODEL` if one is set (same provider only); 413/oversized and 401/404 are not retried;
+  498/5xx and timeouts back off 2, 4, 8 s within `GROQ_MAX_RETRIES`; a malformed tool call (`tool_use_failed`)
+  is retried once. The SDK's own retries are off so the bound is ours.
+- Token use: `max_completion_tokens` capped at `GROQ_MAX_OUTPUT_TOKENS` (output counts toward TPM); tool results
+  older than the latest turn are clipped to `GROQ_OLD_TOOL_RESULT_CHARS` with a note that the full output is
+  recorded as evidence (the evidence rows and refs are unchanged, so grounding checks are unaffected);
+  `include_reasoning=False`, so reasoning text is neither returned nor stored.
+- The Gemini adapter now sets `automatic_continuation=False`: the SDK otherwise could send extra requests inside
+  one call, spending quota and time without our retry bounds seeing them.
+- Not verified against the live Groq API in the build environment: the owner declined to provide a key there and
+  `api.groq.com` is not reachable from it. `python -m scripts.ai_smoke` performs that verification locally.

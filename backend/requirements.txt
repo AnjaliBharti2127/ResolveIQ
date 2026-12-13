@@ -1,6 +1,7 @@
 # Runtime dependencies for the API service (Python 3.13). Top-level pins; pip resolves the rest.
 anthropic==2.20.0
 google-genai==3.9.0
+groq==1.7.0
 fastapi==0.168.0
 uvicorn[standard]==0.56.0
 pydantic-settings==2.16.4

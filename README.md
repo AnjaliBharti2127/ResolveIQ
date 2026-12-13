@@ -38,7 +38,7 @@ You need Python 3.13, Node 22, and Postgres 16 with the `pgvector` extension.
 ```bash
 python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-cp backend/.env.example backend/.env          # set GEMINI_API_KEY (Google AI Studio, free tier)
+cp backend/.env.example backend/.env          # set GROQ_API_KEY (console.groq.com)
 createdb resolveiq && createdb resolveiq_test
 ```
 
@@ -77,7 +77,7 @@ npm install
 npm run dev
 ```
 
-Put `GEMINI_API_KEY=...` in `backend\.env` (copied from `backend\.env.example`). Patch testing needs Linux
+Put `GROQ_API_KEY=...` in `backend\.env` (copied from `backend\.env.example`). Patch testing needs Linux
 namespaces, so on Windows the agent reports "Local patch testing needs Linux" for `run_test_suite` unless the
 backend runs under WSL2 or `SANDBOX_MODE=remote` points at a Linux runner. Everything else works on Windows.
 
@@ -88,9 +88,10 @@ Open http://localhost:5173 and pick a demo account. Each role sees different thi
 - Meera is a PM.
 - Sam is an admin.
 
-The agent runs on Google Gemini by default (`AI_PROVIDER=gemini`, `GEMINI_MODEL=gemini-3.8-flash`, free tier,
-D37). Claude is optional: set `AI_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. There is no automatic fallback
-between them. Without the selected provider's key everything except the agent works. Filing an issue then shows an explicit
+The agent runs on Groq by default (`AI_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-120b`, D38). Gemini
+(`AI_PROVIDER=gemini`, D37) and Claude (`AI_PROVIDER=anthropic`) are optional. There is no automatic fallback
+between providers. Check the key, the models and your real rate limits with one command (4 small requests):
+`cd backend && python -m scripts.ai_smoke`, and add `--issue NW-1` to retry an issue through the running backend. Without the selected provider's key everything except the agent works. Filing an issue then shows an explicit
 "not configured" message from the agent instead of a made-up reply.
 
 ## Tests and evaluation
@@ -109,7 +110,7 @@ node frontend/e2e/smoke.cjs                           # browser smoke: 4 roles x
 ```
 
 ```bash
-python -m evals.run --suite live                      # 16 cases; needs GEMINI_API_KEY (free tier); EVAL_PAUSE_S spaces cases out
+python -m evals.run --suite live                      # 16 cases; needs the provider key; EVAL_PAUSE_S spaces cases out
 ```
 
 Results go to `evals/results/`. The **AI evaluation** page in the app shows them. In the results, passed,
