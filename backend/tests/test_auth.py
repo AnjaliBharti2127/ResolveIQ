@@ -117,3 +117,10 @@ def test_existing_email_is_not_linked_automatically_and_admin_link_grants_access
 
     with pytest.raises(SystemExit, match="already linked"):
         link("arjun@demo.resolveiq.dev", sub)
+
+
+def test_me_reports_sample_data_and_integration_status(api):
+    ws = api.as_("riya").get("/me").json()["workspace"]
+    assert ws["sample_data"] is True  # the seeded organisations are labelled as sample data
+    assert set(ws) == {"sample_data", "claude_configured", "routine_model", "hard_model", "github_configured", "sandbox_mode"}
+    assert isinstance(ws["claude_configured"], bool) and isinstance(ws["github_configured"], bool)

@@ -59,6 +59,8 @@ def seed_org(db: Session, spec: dict) -> Organization:
                            settings={"autonomous_patching": True, "github_enabled": False})
         db.add(org)
         db.flush()
+    if not (org.settings or {}).get("sample_data"):
+        org.settings = {**(org.settings or {}), "sample_data": True}  # shown in the UI as sample data
     return org
 
 

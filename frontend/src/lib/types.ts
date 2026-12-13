@@ -12,6 +12,17 @@ export interface Me {
   role: Role;
   permissions: string[];
   organizations: { id: string; name: string; role: Role }[];
+  workspace?: WorkspaceStatus;
+}
+
+/** What is real in this workspace: sample data and which integrations are actually connected. */
+export interface WorkspaceStatus {
+  sample_data: boolean;
+  claude_configured: boolean;
+  routine_model: string;
+  hard_model: string;
+  github_configured: boolean;
+  sandbox_mode: "local" | "remote" | "disabled";
 }
 
 export interface AuthConfig {

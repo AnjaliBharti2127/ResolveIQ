@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app import models as m
 from app.auth import Principal
+from app.config import get_settings
 from app.db import get_db
 from app.errors import InvalidState, NotFound
 from app.rbac import permissions_for
@@ -43,8 +44,16 @@ def me(p: Principal = Depends(principal), db: Session = Depends(get_db)):
     orgs = db.execute(select(m.Organization.id, m.Organization.name, m.Membership.role)
                       .join(m.Membership, m.Membership.org_id == m.Organization.id)
                       .where(m.Membership.user_id == p.user_id)).all()
+    org = db.get(m.Organization, p.org_id)
+    s = get_settings()
+    # What is real in this workspace, so the UI never presents sample data or a missing integration as live.
+    workspace = {"sample_data": bool((org.settings or {}).get("sample_data")),
+                 "claude_configured": bool(s.anthropic_api_key), "routine_model": s.anthropic_model,
+                 "hard_model": s.anthropic_model_hard, "github_configured": bool(s.github_token and s.github_repo),
+                 "sandbox_mode": s.sandbox_mode}
     return {"user": {"id": str(p.user_id), "email": p.email, "display_name": p.display_name},
             "org": {"id": str(p.org_id), "name": p.org_name}, "role": p.role, "permissions": permissions_for(p.role),
+            "workspace": workspace,
             "organizations": [{"id": str(o.id), "name": o.name, "role": o.role} for o in orgs]}
 
 

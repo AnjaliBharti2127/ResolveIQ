@@ -13,6 +13,7 @@ import type { Notification } from "@/lib/types";
 import { cn, humanize, relativeTime } from "@/lib/utils";
 import { Avatar, shortName } from "@/components/domain";
 import { Button } from "@/components/ui/button";
+import { WorkspaceStatus } from "@/components/WorkspaceStatus";
 import {
   DropdownContent, DropdownItem, DropdownLabel, DropdownMenu, DropdownSeparator, DropdownTrigger, Popover,
 } from "@/components/ui/overlays";
@@ -222,6 +223,7 @@ export function AppShell() {
             </DropdownContent>
           </DropdownMenu>
         </header>
+        <WorkspaceStatus status={me?.workspace} />
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>

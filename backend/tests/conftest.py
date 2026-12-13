@@ -55,7 +55,7 @@ def _clean():
         db.execute(text("UPDATE knowledge_documents SET status='current' WHERE metadata->>'seed_file' <> 'br-call-001-v1.md'"))
         db.execute(text("UPDATE users SET auth_subject = NULL"))
         db.execute(text("UPDATE organizations SET next_issue_number=1, next_ticket_number=1, "
-                        "settings='{\"autonomous_patching\": true, \"github_enabled\": false}'::jsonb"))
+                        "settings='{\"autonomous_patching\": true, \"github_enabled\": false, \"sample_data\": true}'::jsonb"))
         db.execute(text("""UPDATE memberships m SET role = CASE split_part(u.email,'@',1)
             WHEN 'arjun' THEN 'engineer' WHEN 'meera' THEN 'product_manager' WHEN 'sam' THEN 'admin'
             WHEN 'gina' THEN 'admin' ELSE 'requester' END FROM users u WHERE u.id = m.user_id"""))
