@@ -25,7 +25,9 @@ describe("formatting", () => {
     expect(usd(12.5)).toBe("$12.50");
   });
   it("humanizes snake_case", () => {
-    expect(humanize("prd_in_review")).toBe("Prd in review");
+    expect(humanize("prd_in_review")).toBe("PRD in review");
+    expect(humanize("ai_feedback")).toBe("AI feedback");
+    expect(humanize("waiting_on_requester")).toBe("Waiting on requester");
     expect(humanize(null)).toBe("");
   });
 });

@@ -23,9 +23,11 @@ export function dateTime(iso: string | null | undefined): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+const ACRONYMS = /\b(prd|prds|pr|ai|api|llm|sql|usd)\b/gi;
+
 export function humanize(value: string | null | undefined): string {
   if (!value) return "";
-  const s = value.replace(/_/g, " ");
+  const s = value.replace(/_/g, " ").replace(ACRONYMS, (w) => (w.toLowerCase() === "prds" ? "PRDs" : w.toUpperCase()));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 

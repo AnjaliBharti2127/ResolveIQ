@@ -1,0 +1,102 @@
+# Known limitations
+
+These are the things ResolveIQ does not do, does only partly, or has not been verified to do. Each entry
+says what the limit is, why it exists, and what would remove it. Anything not listed here and claimed in
+the other docs has a test behind it (see `docs/TRACEABILITY.md`).
+
+## Not verified
+
+**1. The agent's judgement with real Claude has not been measured.**
+The build environment cannot reach the Claude API. Every agent test uses a scripted model, and all 11 live
+evaluation cases are recorded as `not_executed` (`docs/EVALUATION_REPORT.md`). What is proven is that the
+system handles a given decision correctly. What is not proven is that Claude makes good decisions:
+asking the right question, reading logs well, choosing the correct fix. To remove this limitation, run
+`python -m evals.run --suite live` with a key, several times.
+
+**2. Supabase Auth has not been exercised against a real project.**
+JWT verification is unit-tested for both HS256 and JWKS, using keys generated in the test. The browser sign-in
+flow against Supabase has not been run. Dev auth mode, which production refuses, was used for end-to-end checks.
+
+**3. A real GitHub pull request has never been opened.**
+The approval → pull request path is tested with a fake GitHub client. The "GitHub not configured" path is
+tested for real, and it reports an error instead of faking success. The REST calls in
+`app/services/github.py` have not been run against github.com.
+
+**4. Not deployed yet.**
+No public URL exists until `docs/DEPLOYMENT.md` has been followed and the URLs have been checked. Render's
+behaviour (sleeping, user namespaces) is described from its documentation, not observed.
+
+## Sandbox and safety
+
+**5. The static code checks on patches can be bypassed. Runtime isolation is the real boundary.**
+`sandbox_runner/patching.py` rejects patches that touch config or existing tests, or that use obvious
+dangerous calls (`subprocess`, `socket` and so on). This is a speed bump, not a sandbox:
+`importlib.import_module('soc' + 'ket')` gets past it. The repository's own network test does exactly that,
+to prove the *runtime* blocks the connection. What actually contains patched code is a scrubbed environment,
+rlimits on CPU, memory, file size and processes, a wall-clock timeout, a throwaway workspace and a fresh
+network namespace.
+
+**6. Network isolation exists only where the kernel allows unprivileged namespaces.**
+Without `unshare -rn` the runner refuses to execute, unless `SANDBOX_ALLOW_NO_NETNS=true` is set. That flag is
+meant only for the separate runner service, which holds no secrets. On Render, user namespaces are expected
+to be unavailable, so **the hosted runner would have outbound network access**. It holds no credentials and
+only a copy of the sample app, but patched code there could make outbound requests. Every test result records
+the isolation it actually got (`netns` or `process`). Operators who cannot accept this should set
+`autonomous_patching` off for the organisation, which the policy gate enforces.
+
+**7. No container or VM per test run.**
+Docker-in-Docker, Firecracker and gVisor are unavailable on the target hosting. Isolation is per process,
+not per kernel.
+
+**8. Prompt injection is contained, not prevented.**
+Retrieved documents, logs and user text are labelled as untrusted data in the prompt. The guarantee comes
+from the policy gate: a document cannot cause a pull request, code execution outside the sandbox, or a write
+(DET-24). The model's *text* can still be influenced. For example, an injected document could skew its summary.
+
+**9. Personal data protection is narrow.**
+Read-only SQL denies the customer phone column, and logs carry no phone numbers. This is a rule for one
+known column, not a general PII classifier. A new sensitive column would need adding to the denylist.
+
+## Product scope
+
+**10. One sample application.**
+The tools target CollectionOps, with its log format, its allowlisted API paths and its SQLite database.
+Pointing ResolveIQ at another codebase would need new tool adapters. The agent's reasoning and the policy
+gate would not change.
+
+**11. Similarity search is lexical.**
+Embeddings are local feature-hashing vectors (decision D8), because Claude has no embeddings endpoint and a
+second paid provider was out of scope. Paraphrases match poorly: "dialer is slow" against "calls take forever to
+connect". The agent sees the candidate issues and judges them, which helps but does not fix recall. Swapping
+`embeddings.py` for a semantic model is a contained change.
+
+**12. No real-time updates.**
+The UI polls: every 3 seconds while the agent runs, otherwise every 20 seconds. There are no WebSockets or
+server-sent events (D18).
+
+**13. Notifications are in-app only.**
+There is no email, Slack or WhatsApp delivery. Follow-ups create in-app notifications on schedule.
+
+**14. Follow-ups depend on a running worker.**
+The job worker runs inside the API process. On a host that sleeps when idle, due follow-ups wait until the
+next request, or until an external cron calls `POST /internal/jobs/tick`.
+
+**15. Rate limiting is per instance.**
+The request limiter is in memory, so it resets on restart and is not shared across instances. Paid model usage
+is controlled separately and durably by the per-organisation daily LLM budget, `ORG_DAILY_LLM_BUDGET_USD`, which
+is enforced before every model call.
+
+**16. Cost figures are estimates.**
+`llm_calls.cost_usd` is computed from token counts and a price table in `app/agent/llm.py`, not read from
+billing. Update the table if prices change.
+
+## Evaluation
+
+**17. The live suite is small and its expectations are the author's.**
+Eleven cases are a smoke test of judgement, not a benchmark. The accepted label sets and the scripted
+requester replies were written by the same person who wrote the prompts. Scenarios 4 and 5 are evaluated for
+mechanics only, because they depend on a PM's actions and on the model's patch choices.
+
+**18. Model confidence is not calibrated.**
+The model reports `low`, `medium` or `high` about its own classification. It is shown with that label and is
+never used as a score or a threshold.

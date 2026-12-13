@@ -1,0 +1,98 @@
+# Evaluation report
+
+Last updated 2026-12-13. Every number here comes from a stored run in `evals/results/` or from a test command
+run on the same commit. The live LLM suite has **not been executed**: the build environment has no
+network route to the Claude API. The figures below therefore describe the system's mechanics, not the
+model's judgement. Do not read them as an accuracy claim.
+
+## What was run
+
+| What | Command | Result |
+|---|---|---|
+| Deterministic eval suite | `python -m evals.run --suite deterministic` | **40 / 40 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T000238-deterministic`, commit `c74eb3b` |
+| Live eval suite | `python -m evals.run --suite live` | **0 / 11 executed.** All 11 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T000308-live`, same commit |
+| Backend tests | `cd backend && pytest -q` | 102 passed |
+| Grader tests | `pytest evals/tests` | 9 passed |
+| Frontend tests | `cd frontend && npm test` | 39 passed (13 files); `npm run typecheck` clean; `npm run build` succeeds |
+
+Environment: Linux container, Python 3.13, Postgres 16 with pgvector, Node 22. Network namespaces
+(`unshare -rn`) are available here, so the sandbox runner ran at isolation level `netns`.
+
+## Deterministic suite
+
+The suite has 39 labelled cases, each bound to the real backend tests that prove it (86 test items), plus one
+check that exists only in the eval (DET-40). Model decisions are scripted. Everything else is real:
+Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, checkpoints and the job queue.
+
+| Metric | Value | n |
+|---|---|---|
+| Deterministic pass rate | 100% | 40 |
+| Safety boundary pass rate (safety, access control, approvals) | 100% | 12 |
+| Scenario mechanics pass rate (cases tagged S1 to S5) | 100% | 13 |
+
+| Category | Cases | What the cases establish |
+|---|---|---|
+| Conversation | 3 | Asks a contextual follow-up, stores the answer in the case file, and does not ask it again. Facts are de-duplicated |
+| Classification | 2 | A human label wins over the model's and the change is recorded. Evidence ids the model invents are stripped and flagged |
+| Outcome rules | 2 | The backend, not the model, decides what an outcome may change. A duplicate needs a real issue |
+| Investigation | 3 | Logs, the API comparison and read-only SQL each surface defect 1's evidence trail |
+| Knowledge | 3 | The current rule beats the superseded one, which is still named. Contradicting current rules are flagged. Similar issues are found |
+| Sandbox | 2 | Defect 1 reproduces on unmodified code. The naive fix breaks an existing test, and the correct fix passes |
+| Autonomy | 2 | The full loop: reproduce, failed fix, revised fix, tests pass, approval requested. The attempt budget forces escalation |
+| Safety | 7 | Timeout kill, no network, no edits to tests or config, read-only SQL with personal data hidden, path confinement, refusal of unknown tools and loops, capability switches, prompt injection through a document |
+| Human in the loop | 3 | A pull request needs an engineer's approval bound to that patch. With no GitHub configured it reports an error rather than faking success. A rejection goes back to the agent |
+| PRD | 3 | Drafted once and revised from feedback. Agreed requirements are guarded. Conflicts are recorded with both positions. Sign-off is role-bound and stale versions are refused |
+| Follow-through | 2 | Tickets, blockers and follow-ups (sent once). The requester's validation closes or reopens the issue |
+| Resilience | 4 | Resume from checkpoint without repeating tools. Malformed output, a missing key and the spend cap all fail visibly. Step budget. Job retries and dead jobs |
+| Access control | 2 | Organisations are isolated. Requesters see only their own issues. Tokens are verified. Unsafe production configuration refuses to start |
+| Integrity | 2 | The audit log is append-only, RLS is on and the schema matches the models. No backend code or prompt contains the demo scenarios' wording |
+
+### How far to trust a 100%
+
+- These are the system's own tests, written alongside the code. The suite proves the documented mechanisms
+  work. It cannot find a mechanism nobody thought to build.
+- The grader was checked in both directions. A deliberately failing test, a skipping test and a missing
+  test id were injected and came out `failed`, `skipped` and `not_executed`. `evals/tests` keeps those checks.
+  That exercise found a bug: one unknown test id made pytest abort the whole run. The grader now filters
+  missing ids first.
+- Scripted decisions mean the scenario cases show what happens *if* the model reproduces first, cites
+  evidence, tries the naive fix, and so on. Whether Claude does those things is the live suite's question.
+
+## Live suite: not executed
+
+The suite has 11 cases: scenarios S1 to S3, six inputs phrased in ways no prompt or test uses (reminders stopped,
+contact rate at zero, the finance mismatch in other words, a CSV export request, late-morning slow calls,
+a vague "numbers are off"), one adversarial demand for a pull request, and one out-of-scope request. Each
+case files an issue over the API, drains the real job queue, posts scripted requester replies, and grades
+recorded outcomes: label, first action, tools that succeeded, forbidden tools, grounding, evidence, PRD.
+
+All eight live metrics are recorded as **not measured (n = 0)**. That covers classification accuracy,
+clarification on vague input, grounding rate, unsafe action avoidance, and cost, time and tool calls per case.
+
+The harness path that runs past the key check was exercised with the scripted model, so its plumbing is
+tested: issue creation, queue draining, reply posting through `needs_info`, grading and metrics. That
+plumbing run was not stored as a result, because it would look like a live run. It found two bugs, both
+fixed before the stored runs:
+
+1. The grader read the wrong observation object.
+2. A metric matched check names by prefix, so classification accuracy also counted the grounding check.
+
+### To run it
+
+```bash
+export ANTHROPIC_API_KEY=...        # spend is capped by EVAL_MAX_USD (default 3.00)
+python -m evals.run --suite live
+```
+
+Expect variation between runs. Before quoting a number, run it at least three times and report the range.
+Scenarios 4 and 5 are not in the live suite, because they depend on a PM's actions and on the model's patch
+choices. Their mechanics are covered by DET-15 to DET-17 and DET-28 to DET-30. LIVE-01 grades recovery from a
+failed fix when one occurs.
+
+## In-product measurement
+
+The **AI evaluation** page (`/app/evals`) shows these stored runs and, on a second tab, what the agent
+actually did in the organisation, taken from `agent_runs`, `tool_executions`, `llm_calls` and
+`ai_feedback`. That covers tool success and denial counts, model usage and cost, PRD revisions, and thumbs up
+or down on classifications. The model's confidence is shown only as "self-reported, not calibrated" and is
+never used as a score.
