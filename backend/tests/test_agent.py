@@ -14,8 +14,23 @@ from app.agent.scripted import classification, final, last_tool_results, raw_tex
 from app.config import get_settings
 from app.db import session_scope
 from app.jobs.worker import run_pending
-from app.models import (AgentRun, AgentState, Approval, AuditEvent, Classification, Evidence, Followup, Issue, Job,
-                        KnowledgeDocument, LlmCall, Message, Organization, PatchProposal, ToolExecution)
+from app.models import (
+    AgentRun,
+    AgentState,
+    Approval,
+    AuditEvent,
+    Classification,
+    Evidence,
+    Followup,
+    Issue,
+    Job,
+    KnowledgeDocument,
+    LlmCall,
+    Message,
+    Organization,
+    PatchProposal,
+    ToolExecution,
+)
 from app.services import approvals
 from tests.fixtures.reference_fixes import CORRECT_FIX, CORRECT_FIX_COUNT, NAIVE_FIX, REGRESSION_TEST
 

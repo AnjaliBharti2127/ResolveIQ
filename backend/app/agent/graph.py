@@ -29,8 +29,19 @@ from app.agent.prompts import BUDGET_PROMPT, CONTINUE_PROMPT, CORRECTION_PROMPT,
 from app.agent.schemas import OUTCOME_SCHEMA, AgentOutcome
 from app.config import get_settings
 from app.db import session_scope
-from app.models import (AgentRun, AgentState, Approval, Classification, Evidence, Issue, LlmCall, Membership,
-                        Message, Organization, PatchProposal)
+from app.models import (
+    AgentRun,
+    AgentState,
+    Approval,
+    Classification,
+    Evidence,
+    Issue,
+    LlmCall,
+    Membership,
+    Message,
+    Organization,
+    PatchProposal,
+)
 from app.services import followups
 from app.services.issues import _transition
 from app.services.jobs import enqueue

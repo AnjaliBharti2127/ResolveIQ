@@ -17,12 +17,12 @@ os.environ.update({
     "SANDBOX_MODE": "local",
 })
 
-import psycopg  # noqa: E402
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
 
-from app.db import get_engine, psycopg_conninfo, session_scope  # noqa: E402
+from app.db import get_engine, psycopg_conninfo, session_scope
 
 DYNAMIC_TABLES = ["audit_events", "ai_feedback", "followups", "notifications", "tickets", "conflicts",
                   "prd_feedback", "prd_decisions", "prd_versions", "prds", "approvals", "patch_proposals",

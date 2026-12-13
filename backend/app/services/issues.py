@@ -10,7 +10,7 @@ from app.agent.case_file import new_case_file
 from app.auth import Principal
 from app.embeddings import embed
 from app.errors import Forbidden, InvalidState, NotFound
-from app.models import (AgentState, Classification, Issue, KnowledgeDocument, Message, Organization)
+from app.models import AgentState, Classification, Issue, KnowledgeDocument, Message, Organization
 from app.services import followups
 from app.services.jobs import enqueue_agent_run
 from app.services.notifications import notify

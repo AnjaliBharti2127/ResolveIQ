@@ -12,9 +12,9 @@ import sys
 
 from sqlalchemy import func, select
 
+from app import audit
 from app.db import session_scope
 from app.models import Membership, User
-from app import audit
 
 
 def link(email: str, subject: str) -> str:

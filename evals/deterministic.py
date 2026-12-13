@@ -206,7 +206,7 @@ def _db_reachable(url: str) -> str | None:
         dsn = url.replace("postgresql+psycopg://", "postgresql://")
         with psycopg.connect(dsn, connect_timeout=3):
             return None
-    except Exception as exc:  # noqa: BLE001 - reported verbatim as the reason cases did not run
+    except Exception as exc:
         return f"{type(exc).__name__}: {str(exc).strip()[:200]}"
 
 

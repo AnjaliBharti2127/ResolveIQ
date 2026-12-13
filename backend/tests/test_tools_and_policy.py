@@ -8,7 +8,6 @@ from sqlalchemy import select
 
 from app.agent import executor, policy
 from app.config import get_settings
-from app.db import session_scope
 from app.models import Approval, Evidence, Issue, Membership, Organization, PatchProposal, ToolExecution, User
 from app.services import approvals
 from app.tools.registry import ToolContext
@@ -313,6 +312,7 @@ def test_pull_request_requires_bound_engineer_approval(ctx_factory, monkeypatch)
             return httpx.Response(201, json={})
         if "/contents/" in request.url.path and request.method == "GET":
             import base64
+
             from app.tools.sandbox_tools import SANDBOX_ROOT
             rel = request.url.path.split("/contents/sandbox/collectionops/")[1]
             text = (SANDBOX_ROOT / rel).read_text() if (SANDBOX_ROOT / rel).exists() else ""

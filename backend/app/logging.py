@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
-context_var: ContextVar[dict] = ContextVar("log_context", default={})
+context_var: ContextVar[dict | None] = ContextVar("log_context", default=None)
 
 _RESERVED = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
 
@@ -21,7 +21,7 @@ class JsonFormatter(logging.Formatter):
         }
         if rid := request_id_var.get():
             payload["request_id"] = rid
-        payload.update(context_var.get())
+        payload.update(context_var.get() or {})
         for key, value in record.__dict__.items():
             if key not in _RESERVED and not key.startswith("_"):
                 payload[key] = value

@@ -1,4 +1,3 @@
-from sqlalchemy import select
 
 from app.db import session_scope
 from app.models import Issue

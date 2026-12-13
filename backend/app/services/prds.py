@@ -14,8 +14,20 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.auth import Principal
 from app.errors import InvalidState, NotFound
-from app.models import (Approval, Conflict, Issue, Membership, Message, Organization, Prd, PrdDecision, PrdFeedback,
-                        PrdVersion, Ticket, User)
+from app.models import (
+    Approval,
+    Conflict,
+    Issue,
+    Membership,
+    Message,
+    Organization,
+    Prd,
+    PrdDecision,
+    PrdFeedback,
+    PrdVersion,
+    Ticket,
+    User,
+)
 from app.services import approvals, followups
 from app.services.issues import _transition, issue_key
 from app.services.notifications import notify

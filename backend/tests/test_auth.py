@@ -128,6 +128,7 @@ def test_me_reports_sample_data_and_integration_status(api):
 
 def test_integration_checks_report_real_reachability(api, monkeypatch):
     import httpx
+
     from app.config import get_settings
     from app.services import integrations as ig
     s = get_settings()

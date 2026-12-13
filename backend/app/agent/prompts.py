@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import (AgentRun, Approval, Classification, Evidence, Issue, Membership, Message, PatchProposal, User)
+from app.models import AgentRun, Approval, Classification, Evidence, Issue, Membership, Message, PatchProposal, User
 from app.services.issues import issue_key
 
 SYSTEM_PROMPT = """\

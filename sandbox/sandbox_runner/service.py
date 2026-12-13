@@ -44,7 +44,7 @@ def create(body: WorkspaceIn, authorization: str | None = Header(default=None)):
     try:
         return execute.create_workspace(body.edits or None)
     except patching.PatchRejected as exc:
-        raise HTTPException(422, f"patch rejected: {exc}")
+        raise HTTPException(422, f"patch rejected: {exc}") from exc
 
 
 @app.post("/workspaces/{ws_id}/tests")
@@ -54,8 +54,8 @@ def test(ws_id: str, body: TestIn, authorization: str | None = Header(default=No
         return execute.run_tests(ws_id, selection=body.selection, timeout_s=body.timeout_s,
                                  allow_no_netns=ALLOW_NO_NETNS)
     except execute.WorkspaceNotFound:
-        raise HTTPException(404, "workspace not found or expired")
+        raise HTTPException(404, "workspace not found or expired") from None
     except execute.IsolationUnavailable as exc:
-        raise HTTPException(503, str(exc))
+        raise HTTPException(503, str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(422, str(exc))
+        raise HTTPException(422, str(exc)) from exc

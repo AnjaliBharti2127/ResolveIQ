@@ -96,7 +96,7 @@ def markdown(p: dict) -> str:
         f"# Evaluation run `{p['run_id']}`", "",
         f"Suite: **{p['suite']}**. Model: {p['model']}. Commit: `{p['git_commit']}`.",
         f"Started {p['started_at']}, finished {p['finished_at']}.", "",
-        f"| Total | Passed | Failed | Skipped | Not executed |", "|---|---|---|---|---|",
+        "| Total | Passed | Failed | Skipped | Not executed |", "|---|---|---|---|---|",
         f"| {s['total']} | {s['passed']} | {s['failed']} | {s['skipped']} | {s['not_executed']} |", "",
         "## Metrics", "", "| Metric | Value | n | Note |", "|---|---|---|---|",
     ]

@@ -155,7 +155,7 @@ def _reference_docs(db, issue: Issue) -> str:
     hits = knowledge.search(db, issue.org_id, f"{issue.title}\n{issue.description}",
                             doc_types=["product_doc", "business_rule", "prd", "runbook"], limit=4)
     blocks = []
-    for doc, score in hits:
+    for doc, _score in hits:
         blocks.append(f'<reference_document title="{doc.title}" type="{doc.doc_type}" version="{doc.version}" '
                       f'status="{doc.status}" effective_from="{doc.effective_from or ""}" source="{doc.source}">\n'
                       f"{doc.content[:2500]}\n</reference_document>")

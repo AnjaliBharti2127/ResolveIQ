@@ -6,8 +6,14 @@ import pytest
 
 from app.config import get_settings
 from app.tools.runner_client import LocalRunner
-from tests.fixtures.reference_fixes import (CONTACT_RATE_FIX, CONTACT_RATE_REGRESSION, CORRECT_FIX,
-                                            CORRECT_FIX_COUNT, NAIVE_FIX, REGRESSION_TEST)
+from tests.fixtures.reference_fixes import (
+    CONTACT_RATE_FIX,
+    CONTACT_RATE_REGRESSION,
+    CORRECT_FIX,
+    CORRECT_FIX_COUNT,
+    NAIVE_FIX,
+    REGRESSION_TEST,
+)
 
 
 @pytest.fixture(scope="module")

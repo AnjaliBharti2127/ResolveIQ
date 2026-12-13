@@ -64,7 +64,7 @@ def embed(text: str) -> list[float] | None:
     if not toks:
         return None
     vec = [0.0] * EMBED_DIM
-    weighted = [(t, 1.0) for t in toks] + [(f"{a}_{b}", 0.5) for a, b in zip(toks, toks[1:])]
+    weighted = [(t, 1.0) for t in toks] + [(f"{a}_{b}", 0.5) for a, b in zip(toks, toks[1:], strict=False)]
     weighted += [(f"@{_CONCEPT_OF[t]}", 0.8) for t in toks if t in _CONCEPT_OF]
     for f, w in weighted:
         idx, sign = _bucket(f)
@@ -76,4 +76,4 @@ def embed(text: str) -> list[float] | None:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    return sum(x * y for x, y in zip(a, b))
+    return sum(x * y for x, y in zip(a, b, strict=True))

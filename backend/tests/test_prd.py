@@ -7,8 +7,20 @@ from sqlalchemy import func, select
 from app.agent.scripted import classification, final, prd_reply, sample_prd
 from app.db import session_scope
 from app.jobs.worker import run_pending
-from app.models import (AuditEvent, Conflict, Followup, Issue, Job, LlmCall, Message, Prd, PrdDecision, PrdFeedback,
-                        PrdVersion, Ticket)
+from app.models import (
+    AuditEvent,
+    Conflict,
+    Followup,
+    Issue,
+    Job,
+    LlmCall,
+    Message,
+    Prd,
+    PrdDecision,
+    PrdFeedback,
+    PrdVersion,
+    Ticket,
+)
 
 
 def drain():

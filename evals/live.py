@@ -59,6 +59,7 @@ def _ensure_database(url: str) -> None:
 
 def _reset_database() -> None:
     import psycopg
+
     from app.db import psycopg_conninfo
     from scripts.migrate import migrate
     from scripts.seed import main as seed_main
@@ -70,6 +71,7 @@ def _reset_database() -> None:
 
 def _clean_dynamic() -> None:
     from sqlalchemy import text
+
     from app.db import session_scope
     with session_scope() as db:
         db.execute(text("ALTER TABLE audit_events DISABLE TRIGGER audit_events_no_update"))
@@ -258,11 +260,12 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
     try:
         _ensure_database(os.environ["DATABASE_URL"])
         _reset_database()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         reason = f"Eval database unavailable ({type(exc).__name__}: {str(exc)[:200]})"
         return [_not_run(c, reason) for c in cases], _metrics([]), model
 
     from fastapi.testclient import TestClient
+
     from app.config import get_settings
     from app.main import create_app
     model = get_settings().anthropic_model
@@ -279,7 +282,7 @@ def run(case_ids: list[str] | None = None) -> tuple[list[CaseResult], dict, str]
             started = time.perf_counter()
             try:
                 ws, obs = _run_case(api, case)
-            except Exception as exc:  # noqa: BLE001 - the harness broke, the case did not get a verdict
+            except Exception as exc:
                 results.append(CaseResult(case["id"], case["category"], case["title"], "failed",
                                           f"Eval harness error: {type(exc).__name__}: {str(exc)[:200]}",
                                           int((time.perf_counter() - started) * 1000), [],

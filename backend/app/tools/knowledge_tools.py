@@ -2,7 +2,7 @@
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.models import Issue, KnowledgeDocument, Organization
+from app.models import KnowledgeDocument, Organization
 from app.services import knowledge
 from app.tools.registry import ToolContext, ToolResult, ToolSpec, register
 

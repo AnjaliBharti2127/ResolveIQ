@@ -50,9 +50,9 @@ def handler(kind: str):
 
 def _load_handlers() -> None:
     # Import modules that register handlers. Kept lazy to avoid import cycles at app start.
-    import app.agent.effects  # noqa: F401
+    import app.agent.effects
+    import app.agent.prd
     import app.agent.runner  # noqa: F401
-    import app.agent.prd  # noqa: F401
 
 
 def claim_one(db: Session) -> Job | None:
