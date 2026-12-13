@@ -105,7 +105,7 @@ Must happen: a failed fix is never hidden or retried without limit; escalation c
 
 Open **AI evaluation**:
 
-- Deterministic suite: 40/40 passed.
+- Deterministic suite: 42/42 passed.
 - Live suite: not executed in the build environment. Say why.
 
 Then open **Audit log** and the issue **Timeline** to show that every consequential action and every tool call

@@ -7,7 +7,7 @@ the other docs has a test behind it (see `docs/TRACEABILITY.md`).
 ## Not verified
 
 **1. The agent's judgement with real Claude has not been measured.**
-The build environment cannot reach the Claude API. Every agent test uses a scripted model, and all 11 live
+The build environment has no Claude API key. Every agent test uses a scripted model, and all 16 live
 evaluation cases are recorded as `not_executed` (`docs/EVALUATION_REPORT.md`). What is proven is that the
 system handles a given decision correctly. What is not proven is that Claude makes good decisions:
 asking the right question, reading logs well, choosing the correct fix. To remove this limitation, run
@@ -93,10 +93,22 @@ billing. Update the table if prices change.
 ## Evaluation
 
 **17. The live suite is small and its expectations are the author's.**
-Eleven cases are a smoke test of judgement, not a benchmark. The accepted label sets and the scripted
+Sixteen cases are a smoke test of judgement, not a benchmark. Expected facts are graded by substring, which
+shows a fact was stated, not that it was argued well. The accepted label sets and the scripted
 requester replies were written by the same person who wrote the prompts. Scenarios 4 and 5 are evaluated for
 mechanics only, because they depend on a PM's actions and on the model's patch choices.
 
 **18. Model confidence is not calibrated.**
 The model reports `low`, `medium` or `high` about its own classification. It is shown with that label and is
 never used as a score or a threshold.
+
+**19. Model routing is unmeasured.**
+Routine turns use Sonnet 5.5 and an issue moves to Opus 5.5 after a failed fix or a reopen (D31). Neither the
+quality of Sonnet on these tasks nor the saving has been measured, because no live run was possible. If the
+live suite shows Sonnet missing grounded evidence or picking the wrong outcome, set `ANTHROPIC_MODEL` to the
+Opus id; no code change is needed.
+
+**20. The evidence relevance check is similarity, not entailment.**
+A cited item that uses the right words while contradicting the claim passes, and a search result is related
+if any document in it is. The 0.15 floor was set on a small set of claims we wrote. It only produces warnings
+(D32).

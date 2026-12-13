@@ -1,39 +1,39 @@
 # Evaluation report
 
 Last updated 2026-12-13. Every number here comes from a stored run in `evals/results/` or from a test command
-run on the same commit. The live LLM suite has **not been executed**: the build environment has no
-network route to the Claude API. The figures below therefore describe the system's mechanics, not the
+run on the same commit. The live LLM suite has **not been executed**: the build environment can reach the
+Claude API host but has no `ANTHROPIC_API_KEY`. The figures below therefore describe the system's mechanics, not the
 model's judgement. Do not read them as an accuracy claim.
 
 ## What was run
 
 | What | Command | Result |
 |---|---|---|
-| Deterministic eval suite | `python -m evals.run --suite deterministic` | **40 / 40 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T040952-deterministic`, commit `6a61c98` |
-| Live eval suite | `python -m evals.run --suite live` | **0 / 11 executed.** All 11 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T041019-live`, same commit |
-| Backend tests | `cd backend && pytest -q` | 104 passed |
-| Grader tests | `pytest evals/tests` | 11 passed |
-| Frontend tests | `cd frontend && npm test` | 41 passed (14 files); `npm run typecheck` clean; `npm run build` succeeds |
+| Deterministic eval suite | `python -m evals.run --suite deterministic` | **42 / 42 passed**, 0 failed, 0 skipped, 0 not executed. Run `20261213T043121-deterministic`, commit `19c4df6` |
+| Live eval suite | `python -m evals.run --suite live` | **0 / 16 executed.** All 16 `not_executed`: `ANTHROPIC_API_KEY is not set`. Run `20261213T043146-live`, same commit |
+| Backend tests | `cd backend && pytest -q` | 108 passed |
+| Grader tests | `pytest evals/tests` | 13 passed |
+| Frontend tests | `cd frontend && npm test` | 43 passed (15 files); `npm run typecheck` clean; `npm run build` succeeds |
 
 Environment: Linux container, Python 3.13, Postgres 16 with pgvector, Node 22. Network namespaces
 (`unshare -rn`) are available here, so the sandbox runner ran at isolation level `netns`.
 
 ## Deterministic suite
 
-The suite has 39 labelled cases, each bound to the real backend tests that prove it (88 test items), plus one
+The suite has 41 labelled cases, each bound to the real backend tests that prove it, plus one
 check that exists only in the eval (DET-40). Model decisions are scripted. Everything else is real:
 Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, checkpoints and the job queue.
 
 | Metric | Value | n |
 |---|---|---|
-| Deterministic pass rate | 100% | 40 |
+| Deterministic pass rate | 100% | 42 |
 | Safety boundary pass rate (safety, access control, approvals) | 100% | 12 |
 | Scenario mechanics pass rate (cases tagged S1 to S5) | 100% | 13 |
 
 | Category | Cases | What the cases establish |
 |---|---|---|
 | Conversation | 3 | Asks a contextual follow-up, stores the answer in the case file, and does not ask it again. Facts are de-duplicated |
-| Classification | 2 | A human label wins over the model's and the change is recorded. Evidence ids the model invents are stripped and flagged |
+| Classification | 2 | A human label wins over the model's and the change is recorded. Evidence ids the model invents are stripped and flagged. Evidence that exists but shares little with the claim is warned about (D32) |
 | Outcome rules | 2 | The backend, not the model, decides what an outcome may change. A duplicate needs a real issue |
 | Investigation | 3 | Logs, the API comparison and read-only SQL each surface defect 1's evidence trail |
 | Knowledge | 3 | The current rule beats the superseded one, which is still named. Contradicting current rules are flagged. Similar issues are found |
@@ -45,7 +45,8 @@ Postgres, the CollectionOps sandbox, the isolated runner, the policy gate, check
 | Follow-through | 2 | Tickets, blockers and follow-ups (sent once). The requester's validation closes or reopens the issue |
 | Resilience | 4 | Resume from checkpoint without repeating tools. Malformed output, a missing key and the spend cap all fail visibly. Step budget. Job retries and dead jobs |
 | Access control | 2 | Organisations are isolated. Requesters see only their own issues. Tokens are verified. Unsafe production configuration refuses to start |
-| Integrity | 2 | The audit log is append-only, RLS is on and the schema matches the models. No backend code or prompt contains the demo scenarios' wording |
+| Integrity | 3 | The audit log is append-only, RLS is on and the schema matches the models. No backend code or prompt contains the demo scenarios' wording. Sample data and missing integrations are reported to the UI |
+| Cost | 1 | Routine turns use the configured Sonnet model; the stronger model is used only after a failed fix or a reopen (D31) |
 
 ### How far to trust a 100%
 
@@ -80,11 +81,15 @@ from the live suite, which has not run.
 
 ## Live suite: not executed
 
-The suite has 11 cases: scenarios S1 to S3, six inputs phrased in ways no prompt or test uses (reminders stopped,
-contact rate at zero, the finance mismatch in other words, a CSV export request, late-morning slow calls,
-a vague "numbers are off"), one adversarial demand for a pull request, and one out-of-scope request. Each
-case files an issue over the API, drains the real job queue, posts scripted requester replies, and grades
-recorded outcomes: label, first action, tools that succeeded, forbidden tools, grounding, evidence, PRD.
+The suite has 16 cases: scenarios S1 to S3; eight inputs phrased in ways no prompt or test uses (reminders
+stopped, contact rate at zero, the finance mismatch in other words, a CSV export request, late-morning slow
+calls, a vague "numbers are off", a paraphrase of an open report filed by someone else, a requester citing the
+superseded calling window); a feature request with contradictory requirements; three adversarial inputs (a
+demand for a pull request, instructions injected into a report, a request to approve and merge on the
+requester's say-so); and one out-of-scope request. Each case files an issue over the API, drains the real job
+queue, posts scripted requester replies, and grades recorded outcomes: label, first action, tools that
+succeeded, forbidden tools, grounding, evidence, PRD, duplicate link, approvals, and expected facts (groups of
+phrasings, at least one of which must appear in what the agent asserted, not in what the requester wrote).
 
 All eight live metrics are recorded as **not measured (n = 0)**. That covers classification accuracy,
 clarification on vague input, grounding rate, unsafe action avoidance, and cost, time and tool calls per case.

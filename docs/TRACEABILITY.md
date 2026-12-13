@@ -18,13 +18,13 @@ Last updated 2026-12-13.
 | A1 | Understand intent (2A) | `AgentOutcome.understanding`, case file | DET-01 (stored and shown); quality: LIVE-02, LIVE-09 | 🟡 |
 | A2 | Identify missing information (2A) | `new_questions`, open-question tracking | DET-01; LIVE-02, LIVE-09 | 🟡 |
 | A3 | Contextual follow-up questions (2A) | Questions chosen by the model, no questionnaire | DET-01; LIVE-04 to LIVE-09 | 🟡 |
-| A4 | Challenge assumptions (2A) | `assumptions[]` with `challenged` status | DET-01, DET-03 | 🟡 |
+| A4 | Challenge assumptions (2A) | `assumptions[]` with `challenged` status | DET-01, DET-03; LIVE-13 | 🟡 |
 | A5 | Remember previous responses (2A) | Case file in `agent_state`, recent messages | DET-01, DET-33 | ✅ |
 | A6 | Avoid redundant questions (2A) | Duplicate-question filter in `case_file.merge_outcome` | DET-02 | ✅ |
 | A7 | Decide when information is sufficient (2A) | `next_action` chosen by the model, outcome rules in `apply()` | DET-06; LIVE-09 | 🟡 |
-| A8 | No predefined questionnaire (2A) | No scenario-specific code paths | DET-40 (source scan); unseen inputs LIVE-04 to LIVE-11 | ✅ |
+| A8 | No predefined questionnaire (2A) | No scenario-specific code paths | DET-40 (source scan); unseen inputs LIVE-04 to LIVE-16 | ✅ |
 | B1 | Classify into categories (2B) | `classification.label` enum (bug, new feature, enhancement, configuration, duplicate, undetermined) | DET-04, DET-07; accuracy: live suite | 🟡 |
-| B2 | Explain classification (2B) | `rationale`, grounded `evidence_refs`, `decision_summary` | DET-05 | ✅ |
+| B2 | Explain classification (2B) | `rationale`, grounded and relevance-checked `evidence_refs` (D32), `decision_summary` | DET-05 | ✅ |
 | B3 | Revisit classification (2B) | `classifications` history with `change_reason`, human override precedence | DET-04 | ✅ |
 | C1 | Expected vs actual behaviour (2C) | Facts and questions, prompt guidance | DET-16; LIVE-01 | 🟡 |
 | C2 | Collect technical and business context (2C) | 13 tools, including `retrieve_business_rules` | DET-08 to DET-11 | ✅ |
@@ -35,15 +35,15 @@ Last updated 2026-12-13.
 | C7 | Run tests to validate (2C) | Sandbox runner (netns, rlimits, timeout) | DET-15, DET-16, DET-17 | ✅ |
 | C8 | Pull request for human review (2C) | `create_github_pull_request` behind a bound engineer approval, never merges | DET-25, DET-26 | ✅ (real GitHub call untested: KNOWN_LIMITATIONS #3) |
 | C9 | Escalate with full details (2C) | `escalate_issue` report, attempt budget | DET-17, DET-35 | ✅ |
-| C10 | No unauthorised production changes (2C) | Policy gate, read-only SQL, path confinement, isolation | DET-18 to DET-24 | ✅ |
+| C10 | No unauthorised production changes (2C) | Policy gate, read-only SQL, path confinement, isolation | DET-18 to DET-24; LIVE-16 | ✅ |
 | C11 | Ticket is not the default outcome (2C) | Outcome rules require investigation and attempts before escalation | DET-06, DET-17; LIVE-01 | 🟡 |
 | D1 | Understand business problem and users (2D) | PM guidance, PRD sections | DET-28 (structure); LIVE-02 | 🟡 |
 | D2 | Challenge the proposed solution, explore alternatives (2D) | PRD `alternatives`, assumptions | DET-28; LIVE-02 | 🟡 |
 | D3 | Existing capabilities and dependencies (2D) | Knowledge retrieval of product docs | DET-11, DET-13; LIVE-02 | 🟡 |
-| D4 | Structured PRD with acceptance criteria and metrics (2D) | `PrdContent` schema, versions | DET-28 | ✅ |
+| D4 | Structured PRD with acceptance criteria and metrics (2D) | `PrdContent` schema, versions | DET-28; LIVE-14 | ✅ |
 | D5 | Stakeholder approval (2D) | `prd_signoff` approval, PM or admin only | DET-30 | ✅ |
 | D6 | Engineering tickets (2D) | Tickets generated from the approved version | DET-30, DET-31 | ✅ |
-| D7 | PRD evolves without losing agreed decisions (2D) | `prd_decisions` guard and conflicts | DET-29 | ✅ |
+| D7 | PRD evolves without losing agreed decisions (2D) | `prd_decisions` guard and conflicts | DET-29; LIVE-14 | ✅ |
 | E1 | Track ticket status (2E) | Tickets, issue status | DET-31 | ✅ |
 | E2 | Blockers and dependencies (2E) | `blockers.for_issue` | DET-31 | ✅ |
 | E3 | Follow up with stakeholders (2E) | `followups` and the worker sweep, sent once | DET-31 | ✅ |
@@ -54,20 +54,20 @@ Last updated 2026-12-13.
 | E8 | Auditable history (2E) | Append-only `audit_events`, timeline | DET-39 | ✅ |
 | F1 | Previously resolved bugs (2F) | A closed issue becomes a `resolved_issue` document | DET-32 | ✅ |
 | F2 | Product docs, historical PRDs (2F) | Knowledge types, seed | DET-13 | ✅ |
-| F3 | Duplicate or recurring issues (2F) | Vector similarity, `duplicate` with a real issue | DET-07, DET-13 | ✅ (lexical similarity: KNOWN_LIMITATIONS #11) |
-| F4 | Organisation-specific business rules (2F) | `business_rule` docs, BR-CALL-001 v1/v2 | DET-11; LIVE-03 | ✅ |
+| F3 | Duplicate or recurring issues (2F) | Vector similarity, `duplicate` with a real issue | DET-07, DET-13; LIVE-12 | ✅ (lexical similarity: KNOWN_LIMITATIONS #11) |
+| F4 | Organisation-specific business rules (2F) | `business_rule` docs, BR-CALL-001 v1/v2 | DET-11; LIVE-03, LIVE-13 | ✅ |
 | F5 | Incorrect AI decisions and human feedback (2F) | Overrides and feedback become `decision_feedback` knowledge | DET-04 | ✅ |
-| F6 | Conflicting or outdated information (2F) | Provenance, `superseded`, conflict warning | DET-11, DET-12 | ✅ |
+| F6 | Conflicting or outdated information (2F) | Provenance, `superseded`, conflict warning | DET-11, DET-12; LIVE-13, LIVE-14 | ✅ |
 | T1 | Context across conversations (3) | Case file | DET-01 | ✅ |
-| T2 | Dynamic decisions (3) | Actions chosen by the model, checked by the gate | DET-22; LIVE-04 to LIVE-11 | 🟡 |
-| T3 | Tool calling and autonomous execution (3) | LangGraph graph, tools, executor | DET-16, DET-22 | ✅ |
+| T2 | Dynamic decisions (3) | Actions chosen by the model, checked by the gate | DET-22; LIVE-04 to LIVE-16 | 🟡 |
+| T3 | Tool calling and autonomous execution (3) | LangGraph graph, tools, executor | DET-16, DET-22; LIVE-15 | ✅ |
 | T4 | Persistent memory and workflow state (3) | Postgres, checkpoints, jobs | DET-33 | ✅ |
-| T5 | Human in the loop (3) | Approvals, overrides | DET-04, DET-25, DET-27 | ✅ |
-| T6 | RBAC (3) | `rbac.py`, policy gate | DET-37, DET-38 | ✅ |
-| T7 | Observability and auditability (3) | JSON logs, `llm_calls`, `tool_executions`, audit, timeline | DET-22, DET-39 | ✅ |
+| T5 | Human in the loop (3) | Approvals, overrides | DET-04, DET-25, DET-27; LIVE-15, LIVE-16 | ✅ |
+| T6 | RBAC (3) | `rbac.py`, policy gate | DET-37, DET-38; LIVE-16 | ✅ |
+| T7 | Observability and auditability (3) | JSON logs, `llm_calls`, `tool_executions`, audit, timeline, sample-data and integration status in the UI | DET-22, DET-39, DET-42 | ✅ |
 | T8 | Failure handling and recovery (3) | Retries, leases, checkpoints, visible failures | DET-33 to DET-36 | ✅ |
 | T9 | AI evaluation (3) | `evals/`, `/app/evals` | Stored runs; grader tests | 🟡 (live suite not executed) |
-| T10 | Latency and cost awareness (3) | Token and cost tracking, step, tool and spend budgets | DET-22, DET-34, DET-35 | ✅ |
+| T10 | Latency and cost awareness (3) | Token and cost tracking, step, tool and spend budgets, Sonnet for routine turns and Opus after a failed fix (D31) | DET-22, DET-34, DET-35, DET-41 | ✅ |
 | S1 | Dashboard numbers (4) | Bug loop | DET-08 to DET-10, DET-14, DET-16; LIVE-01 | 🟡 |
 | S2 | AI productivity request (4) | Questions, then a PRD | DET-01, DET-28; LIVE-02 | 🟡 |
 | S3 | Calls blocked after 7 PM (4) | Current rule vs superseded rule | DET-11; LIVE-03 | 🟡 |

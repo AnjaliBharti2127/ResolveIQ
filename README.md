@@ -12,9 +12,9 @@ class, budgets, approvals) before it runs. The outcome rules that change an issu
 prompt.
 
 **Status, honestly:**
-- Built and tested: the backend (104 tests), frontend (41 tests) and a deterministic evaluation (40/40 cases passed).
-- Not yet measured: the agent's judgement with real Claude. The build environment had no route to the Claude
-  API, so the 11 live evaluation cases are recorded as *not executed*.
+- Built and tested: the backend (108 tests), frontend (43 tests) and a deterministic evaluation (42/42 cases passed).
+- Not yet measured: the agent's judgement with real Claude. The build environment had no Claude API key,
+  so the 16 live evaluation cases are recorded as *not executed*.
 - Not yet deployed. The deployment config has only been built and smoke-tested locally.
 
 See `docs/EVALUATION_REPORT.md` and `docs/KNOWN_LIMITATIONS.md`.
@@ -77,11 +77,11 @@ cd frontend && npm run typecheck && npm test && npm run build
 ```
 
 ```bash
-python -m evals.run --suite deterministic             # 40 cases; no API key needed
+python -m evals.run --suite deterministic             # 42 cases; no API key needed
 ```
 
 ```bash
-python -m evals.run --suite live                      # 11 cases; needs ANTHROPIC_API_KEY; capped by EVAL_MAX_USD
+python -m evals.run --suite live                      # 16 cases; needs ANTHROPIC_API_KEY; capped by EVAL_MAX_USD
 ```
 
 Results go to `evals/results/`. The **AI evaluation** page in the app shows them. In the results, passed,

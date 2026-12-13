@@ -172,12 +172,12 @@ The agent judges the candidates, which helps. Swapping the embedder is a contain
 
 ## Evaluation and honesty
 
-**35. What does 40/40 mean?**
+**35. What does 42/42 mean?**
 It means the system does the right thing *given* a decision: gates, tools, sandbox, approvals and recovery are
 all real, and only the model's decisions are scripted. It says nothing about Claude's judgement.
 
 **36. Then where is the accuracy number?**
-In the live suite, which has not been run: the build environment had no route to the API. All 11 cases are
+In the live suite, which has not been run: the build environment had no API key. All 16 cases are
 recorded as `not_executed`, and the metrics show "not measured, n=0" rather than a made-up number.
 
 **37. How do you know your grader isn't just reporting passes?**
