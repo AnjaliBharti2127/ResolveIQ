@@ -211,7 +211,7 @@ PRD drafting is not a graph node: `draft_prd` enqueues a `prd_draft` job (§6), 
 }
 ```
 
-`decision_summary` is what the UI shows as "why". Claude's thinking is never requested in summarized form and never displayed (Opus 5.5 returns it omitted by default).
+`decision_summary` is what the UI shows as "why". Claude's thinking is never requested in summarized form and never displayed (Sonnet 5.5 and Opus 5.5 both return it omitted by default).
 
 ### 5.3 Tools
 

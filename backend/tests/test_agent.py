@@ -531,3 +531,26 @@ def test_bug_investigation_reproduce_fix_retry_and_request_approval(agent, make_
         approval = db.scalar(select(Approval))
         assert approval.status == "pending" and str(approval.subject_id) == patch_ids["fix2"]
         assert db.scalar(select(func.count()).select_from(Evidence)) >= 6
+
+
+def test_routine_model_by_default_stronger_model_once_a_fix_failed(agent, make_issue, api):
+    s = get_settings()
+    reply = final(message_to_user="Looking into it.", understanding="u",
+                  classification=classification("bug", "r", [], "low"), next_action="escalate",
+                  decision_summary="d")
+    llm = agent(reply)
+    issue = make_issue("riya", "Total collected looks too high.")
+    drain()
+    assert llm.calls[-1]["requested_model"] == s.anthropic_model
+    with session_scope() as db:
+        i = db.get(Issue, uuid.UUID(issue["id"]))
+        db.add(PatchProposal(org_id=i.org_id, issue_id=i.id, attempt=1, purpose="fix", evidence_refs=[],
+                             root_cause="naive", edits=[], diff="", status="tests_failed"))
+    llm = agent(reply)
+    assert api.as_("arjun").post(f"/issues/{issue['id']}/agent/retry").status_code == 202
+    drain()
+    assert llm.calls and llm.calls[-1]["requested_model"] == s.anthropic_model_hard
+    from app.config import Settings
+    defaults = Settings.model_fields
+    assert defaults["anthropic_model"].default == "claude-sonnet-5-5"
+    assert defaults["anthropic_model_hard"].default == "claude-opus-5-5"

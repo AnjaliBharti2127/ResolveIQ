@@ -27,7 +27,10 @@ class Settings(BaseSettings):
 
     # --- LLM ---
     anthropic_api_key: str = ""
-    anthropic_model: str = "claude-opus-5-5"
+    # Routine work (agent steps, PRD drafting) runs on anthropic_model. An issue becomes "hard" once a fix
+    # has failed its tests or the issue was reopened; its agent runs then use anthropic_model_hard (D31).
+    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_model_hard: str = "claude-opus-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     anthropic_timeout_s: float = 180.0
     anthropic_max_retries: int = 2

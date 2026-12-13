@@ -12,7 +12,8 @@ services:
       - { key: AUTH_MODE, value: supabase }
       - { key: SANDBOX_MODE, value: remote }
       - { key: WORKER_ENABLED, value: "true" }
-      - { key: ANTHROPIC_MODEL, value: claude-opus-5-5 }
+      - { key: ANTHROPIC_MODEL, value: claude-sonnet-5-5 }
+      - { key: ANTHROPIC_MODEL_HARD, value: claude-opus-5-5 }
       - { key: ANTHROPIC_EFFORT, value: medium }
       - { key: ORG_DAILY_LLM_BUDGET_USD, value: "5" }
       - { key: RATE_LIMIT_PER_MINUTE, value: "30" }

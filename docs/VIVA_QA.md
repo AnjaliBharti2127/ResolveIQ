@@ -67,7 +67,7 @@ No. A human label takes precedence. If the model proposes a different label, the
 carries a visible warning ("Kept the human classification…") (DET-04).
 
 **13. Why strict tools plus a JSON output format?**
-Strict schemas remove a whole class of malformed calls. Claude Opus 5.5 rejects a forced `tool_choice`, so the
+Strict schemas remove a whole class of malformed calls. Both models used (Sonnet 5.5 routine, Opus 5.5 hard cases, D31) reject a forced `tool_choice`, so the
 final outcome uses `output_config` with a JSON schema. Malformed output gets one correction, then the run fails
 visibly (D4, D22, DET-34).
 

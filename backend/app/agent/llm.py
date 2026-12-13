@@ -57,7 +57,7 @@ class LLMResponse:
 
 class LLM(Protocol):
     def create(self, *, system: str, messages: list[dict], tools: list[dict], output_schema: dict | None,
-               max_tokens: int) -> LLMResponse: ...
+               max_tokens: int, model: str | None = None) -> LLMResponse: ...
 
 
 def cost_usd(model: str, u: Usage, default_model: str) -> Decimal:
@@ -95,13 +95,13 @@ class AnthropicLLM:
         self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=settings.anthropic_timeout_s,
                                           max_retries=settings.anthropic_max_retries)
 
-    def create(self, *, system, messages, tools, output_schema, max_tokens) -> LLMResponse:
+    def create(self, *, system, messages, tools, output_schema, max_tokens, model=None) -> LLMResponse:
         import anthropic
         s = self.settings
         output_config: dict = {"effort": s.anthropic_effort}
         if output_schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": output_schema}
-        kwargs = dict(model=s.anthropic_model, max_tokens=max_tokens, system=system, messages=messages,
+        kwargs = dict(model=model or s.anthropic_model, max_tokens=max_tokens, system=system, messages=messages,
                       output_config=output_config, cache_control={"type": "ephemeral"})
         if tools:
             kwargs.update(tools=tools, tool_choice={"type": "auto"})
@@ -130,9 +130,9 @@ class ScriptedLLM:
     def __init__(self, script: list, model: str = "scripted"):
         self.script, self.model, self.calls = list(script), model, []
 
-    def create(self, *, system, messages, tools, output_schema, max_tokens) -> LLMResponse:
+    def create(self, *, system, messages, tools, output_schema, max_tokens, model=None) -> LLMResponse:
         self.calls.append({"system": system, "messages": [dict(m) for m in messages],
-                           "tools": [t["name"] for t in tools]})
+                           "tools": [t["name"] for t in tools], "requested_model": model, "max_tokens": max_tokens})
         if not self.script:
             raise LLMError("ScriptedLLM ran out of scripted responses")
         step = self.script.pop(0)
@@ -163,7 +163,7 @@ def spent_today(db, org_id) -> Decimal:
 
 
 def call(llm: LLM, *, org_id, issue_id, run_id, purpose: str, system: str, messages: list[dict], tools: list[dict],
-         output_schema: dict | None, max_tokens: int = 16000) -> LLMResponse:
+         output_schema: dict | None, max_tokens: int = 16000, model: str | None = None) -> LLMResponse:
     """Budget check, model call, and an llm_calls row whatever happens."""
     settings = get_settings()
     with session_scope() as db:
@@ -175,13 +175,13 @@ def call(llm: LLM, *, org_id, issue_id, run_id, purpose: str, system: str, messa
     error, resp = None, None
     try:
         resp = llm.create(system=system, messages=messages, tools=tools, output_schema=output_schema,
-                          max_tokens=max_tokens)
+                          max_tokens=max_tokens, model=model)
         if resp.stop_reason == "refusal":
             error = "The model declined this request (refusal) and no fallback model completed it."
     except LLMError as exc:
         error = str(exc)
     latency = int((time.perf_counter() - started) * 1000)
-    model = resp.model if resp else settings.anthropic_model
+    model = resp.model if resp else (model or settings.anthropic_model)
     usage = resp.usage if resp else Usage()
     with session_scope() as db:
         db.add(LlmCall(org_id=org_id, run_id=run_id, issue_id=issue_id, purpose=purpose, model=model,

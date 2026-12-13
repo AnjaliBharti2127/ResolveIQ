@@ -29,7 +29,7 @@ from app.agent.schemas import OUTCOME_SCHEMA, AgentOutcome
 from app.config import get_settings
 from app.db import session_scope
 from app.models import (AgentRun, AgentState, Approval, Classification, Evidence, Issue, LlmCall, Membership,
-                        Message, Organization)
+                        Message, Organization, PatchProposal)
 from app.services import followups
 from app.services.issues import _transition
 from app.services.jobs import enqueue
@@ -114,17 +114,27 @@ def prepare(state: RunState) -> RunState:
             "corrections": 0, "route": "", "outcome": None, "error": None}
 
 
+def model_for(db, issue: Issue) -> str:
+    """Routine model by default; the stronger model once the issue has proved hard (D31)."""
+    settings = get_settings()
+    failed_fix = db.scalar(select(PatchProposal.id).where(
+        PatchProposal.issue_id == issue.id, PatchProposal.purpose == "fix",
+        PatchProposal.status == "tests_failed").limit(1))
+    return settings.anthropic_model_hard if failed_fix or issue.reopen_count else settings.anthropic_model
+
+
 def call_model(state: RunState, config=None) -> RunState:
     _heartbeat(config)
     settings = get_settings()
     with session_scope() as db:
         run = db.get(AgentRun, uuid.UUID(state["run_id"]))
         org_id, issue_id = run.org_id, run.issue_id
+        model = model_for(db, db.get(Issue, issue_id))
     steps = state["steps"] + 1
     try:
         resp = llm.call(llm.get_llm(settings), org_id=org_id, issue_id=issue_id, run_id=run.id, purpose="agent_step",
                         system=SYSTEM_PROMPT, messages=state["messages"], tools=tool_schemas(),
-                        output_schema=OUTCOME_SCHEMA)
+                        output_schema=OUTCOME_SCHEMA, model=model)
     except llm.LLMError as exc:
         return {"steps": steps, "route": "fail", "error": str(exc)}
     messages = [*state["messages"], {"role": "assistant", "content": resp.content}]
