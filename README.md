@@ -43,7 +43,7 @@ createdb resolveiq && createdb resolveiq_test
 ```
 
 ```bash
-cd backend && python -m scripts.migrate && python -m scripts.seed
+cd backend && python -m scripts.migrate && python -m scripts.seed   # seed also builds the sandbox database if missing
 ```
 
 ```bash

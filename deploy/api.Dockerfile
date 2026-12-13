@@ -9,6 +9,8 @@ RUN pip install -r backend/requirements.txt
 COPY backend backend
 COPY sandbox sandbox
 COPY evals evals
+# The CollectionOps database is generated, not committed: build it into the image (deterministic).
+RUN cd backend && python -c "from scripts.seed import ensure_sandbox_data; ensure_sandbox_data()"
 RUN useradd --create-home --uid 10001 app && chown -R app /app
 USER app
 WORKDIR /app/backend

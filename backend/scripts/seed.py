@@ -3,6 +3,7 @@
 Idempotent: re-running updates nothing that already exists.
 Usage: python -m scripts.seed
 """
+import subprocess
 import sys
 import uuid
 from datetime import date
@@ -103,7 +104,26 @@ def seed_knowledge(db: Session, org: Organization) -> int:
     return created
 
 
+def ensure_sandbox_data() -> bool:
+    """Build the CollectionOps database when it is missing (it is generated, so not in Git).
+
+    The simulation is deterministic for the database. It also rewrites the log, so the committed log is put
+    back afterwards: the documented evidence trail stays exactly as described in DEFECTS.md.
+    """
+    app_dir = Path(__file__).resolve().parents[2] / "sandbox" / "collectionops"
+    db_file, log_file = app_dir / "data" / "collectionops.db", app_dir / "logs" / "app.log"
+    if db_file.exists():
+        return False
+    saved = log_file.read_bytes() if log_file.exists() else None
+    subprocess.run([sys.executable, "-m", "scripts.simulate"], cwd=app_dir, check=True, capture_output=True)
+    if saved is not None:
+        log_file.write_bytes(saved)
+    return True
+
+
 def main() -> int:
+    if ensure_sandbox_data():
+        print("built sandbox/collectionops/data/collectionops.db")
     with session_scope() as db:
         orgs = {spec["slug"]: seed_org(db, spec) for spec in ORGS}
         seed_users(db, orgs)
