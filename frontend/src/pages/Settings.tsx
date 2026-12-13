@@ -130,7 +130,7 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" description="Organisation, roles and what the agent is allowed to do." />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <QueryView query={org} what="organisation settings">{(o) => <OrgSettings org={o} />}</QueryView>
           <Members />

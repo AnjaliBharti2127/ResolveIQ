@@ -39,6 +39,10 @@ python -m evals.run --suite live                # needs ANTHROPIC_API_KEY
 - Consequential actions write an `audit_events` row.
 - Schema changes: add a new numbered SQL migration and update `models.py`; the drift test will fail otherwise.
 - Secrets only via env. Never commit `.env`.
+- Patched code runs only in the runner's jail (`sandbox_runner/jail.py`, D33). Never add a code path that executes
+  patches outside `execute.run_tests`, and never weaken `tests/test_sandbox_containment.py`.
+- Consequential steps need verified evidence: a PR approval goes through `grounding.sufficiency()` (D34).
+- Read `PROGRESS.md` first when resuming; it lists what is verified, blocked and next.
 
 ## How to change agent behaviour (live-interview cheat sheet)
 - Tone/questions/classification guidance → `agent/prompts.py` (`SYSTEM_PROMPT`).

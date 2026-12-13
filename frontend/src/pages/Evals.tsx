@@ -93,7 +93,7 @@ function RunView({ runId }: { runId: string }) {
             {metrics.length > 0 && (
               <Panel>
                 <PanelHeader title="Measured metrics" description="Computed from the cases in this run. n is the number of cases each one is based on." />
-                <dl className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+                <dl className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
                   {metrics.map(([name, m]) => (
                     <div key={name} className="bg-surface px-4 py-3">
                       <dt className="text-xs text-muted">{humanize(name)}</dt>

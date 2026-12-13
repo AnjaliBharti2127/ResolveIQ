@@ -111,7 +111,7 @@ function Database() {
   const [sql, setSql] = useState("SELECT status, count(*) AS n, sum(amount_paise) / 100.0 AS rupees\nFROM transactions\nGROUP BY status");
   const run = useAction((q: string) => api.post<SqlResult>("/sandbox/query", { sql: q }));
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="space-y-3">
         <Panel className="p-3">
           <label htmlFor="sql" className="sr-only">SQL query</label>

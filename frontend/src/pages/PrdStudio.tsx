@@ -301,7 +301,7 @@ export default function PrdStudio() {
 
       {comparing && <Compare prdId={id} versions={d.versions} initialTo={d.version.version} onClose={() => setComparing(false)} />}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel>
           <div className="border-b border-line px-6 py-3 text-xs text-muted">
             Version {d.version.version}, written by {d.version.created_by_type === "agent" ? "the agent" : "a person"} {relativeTime(d.version.created_at)}

@@ -208,7 +208,7 @@ export default function Workspace() {
     return (
       <div className="space-y-4" role="status" aria-label="Loading issue">
         <Skeleton className="h-8 w-2/3" />
-        <div className="grid gap-4 lg:grid-cols-[1fr_24rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]"><Skeleton className="h-96" /><Skeleton className="h-96" /></div>
       </div>
     );
   }
@@ -260,7 +260,7 @@ export default function Workspace() {
 
       <Panel className="px-4 py-3"><IssueDetails ws={ws} /></Panel>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <Panel className="min-w-0 overflow-hidden">
           <Conversation ws={ws} canPost={participant} onEvidence={setEvidenceRef} />
         </Panel>

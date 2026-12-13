@@ -68,9 +68,11 @@ gate would not change.
 
 **11. Similarity search is hashed vocabulary, not a learned embedding.**
 Embeddings are local feature-hashing vectors with a hand-written domain concept layer (decisions D8 and D29). On
-held-out paraphrases, recall@1 is 0.70 (n=10, up from 0.50). Wording outside the vocabulary still matches poorly,
-and the vocabulary only covers this domain. Replacing `embeddings.py` with a learned model, then running
-`scripts/reembed.py`, is a contained change.
+held-out paraphrases, recall@1 is 0.75 (n=24) and 0.70 (n=10), below the 85% target. Wording outside the
+vocabulary still matches poorly, and the vocabulary only covers this domain. Mean GloVe word vectors were tried
+and rejected because they made off-topic queries look relevant (D36). A learned sentence encoder needs model
+weights from a host this build environment cannot reach; swapping `embeddings.py` and running
+`scripts/reembed.py` is a contained change, but recalibrate the relevance floor (D32) with it.
 
 **12. No real-time updates.**
 The UI polls: every 3 seconds while the agent runs, otherwise every 20 seconds. There are no WebSockets or

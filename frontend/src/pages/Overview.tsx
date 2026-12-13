@@ -63,7 +63,7 @@ function StaffOverview() {
               <Figure label="Reopened issues" value={m.reopened} sub={`${m.followups_sent} follow-ups sent`} />
             </Panel>
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
               <Panel>
                 <PanelHeader title="Issues raised, last 30 days" description="Bars show how many issues were raised each day and how many of those are resolved now." />
                 <div className="p-4"><DailyIssuesChart data={fillDays(m.issues_per_day)} /></div>
@@ -123,7 +123,7 @@ function OverviewSkeleton() {
   return (
     <div className="space-y-4" role="status" aria-label="Loading">
       <Skeleton className="h-20 w-full" />
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
     </div>
   );
 }
@@ -132,7 +132,7 @@ function RequesterOverview() {
   const issues = useQuery({ queryKey: ["issues", { mine: true }], queryFn: () => api.get<{ items: Issue[] }>("/issues", { mine: true }) });
   const approvals = useQuery({ queryKey: ["approvals", "pending"], queryFn: () => api.get<{ items: Approval[] }>("/approvals", { status: "pending" }) });
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Panel>
         <PanelHeader title="Your requests" />
         <QueryView query={issues} what="your requests">
@@ -148,10 +148,10 @@ function RequesterOverview() {
                 {items.map((i) => (
                   <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
                     <IssueKey id={i.id} issueKey={i.key} />
-                    <Link to={`/app/issues/${i.id}`} className="min-w-0 flex-1 truncate text-[13px] hover:text-teal">{i.title}</Link>
+                    <Link to={`/app/issues/${i.id}`} className="min-w-0 flex-1 truncate text-[13px] hover:text-teal max-sm:basis-[calc(100%-4rem)]">{i.title}</Link>
                     <LabelBadge label={i.classification} />
                     <StatusBadge status={i.status} />
-                    <span className="w-24 text-right text-xs text-muted">{relativeTime(i.updated_at)}</span>
+                    <span className="text-xs text-muted sm:w-24 sm:text-right">{relativeTime(i.updated_at)}</span>
                   </li>
                 ))}
               </ul>

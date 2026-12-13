@@ -16,3 +16,4 @@ sandbox/collectionops/data/*.db
 evals/results/*.tmp.json
 .DS_Store
 *.tsbuildinfo
+smoke-out/

@@ -77,7 +77,8 @@ cd frontend && npm run typecheck && npm test && npm run build
 ```
 
 ```bash
-python -m evals.run --suite deterministic             # 42 cases; no API key needed
+python -m evals.run --suite deterministic             # 43 cases; no API key needed
+node frontend/e2e/smoke.cjs                           # browser smoke: 4 roles x 2 widths x every page (API + Vite running)
 ```
 
 ```bash

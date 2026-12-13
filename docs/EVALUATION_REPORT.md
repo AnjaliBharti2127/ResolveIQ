@@ -67,8 +67,14 @@ Recall of the seeded knowledge base on paraphrased queries. Pure Python, determi
 |---|---|---|---|
 | Held out: written after the vocabulary, run once, no tuning | 10 | 0.50 / 0.90 | **0.70 / 1.00** |
 | Tuning: the vocabulary was chosen while looking at it, so this is optimistic | 14 | 0.43 / 0.71 | 0.79 / 0.86 |
+| Held out v2: 24 new paraphrases, committed before any further model work | 24 | — | **0.75 / 0.875** |
+| Negatives v2: 6 off-topic queries; share scoring below the 0.15 relevance floor | 6 | — | 6/6 (max 0.127) |
 
-Both sets were written by the same author as the vocabulary. `evals/tests/test_retrieval.py` stops these
+**Against the 85% recall@1 target: not met.** Held-out recall@1 is 0.75 (v2, n=24) and 0.70 (v1, n=10), 0.74
+pooled (n=34). A hybrid with learned GloVe word vectors was tried (D36): tuned on v1 only, it scored the same
+0.75 / 0.875 on v2 but let every negative through (0/6 below the floor, max 0.417), so it was rejected.
+
+All sets were written by the same author as the vocabulary. `evals/tests/test_retrieval.py` stops these
 numbers from regressing.
 
 ## Prompt size

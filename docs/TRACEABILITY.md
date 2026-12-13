@@ -30,12 +30,12 @@ Last updated 2026-12-13.
 | C2 | Collect technical and business context (2C) | 13 tools, including `retrieve_business_rules` | DET-08 to DET-11 | ✅ |
 | C3 | Reproduce where possible (2C) | `inspect_api_response`, regression test in the isolated workspace | DET-14, DET-16 | ✅ |
 | C4 | Investigate logs, APIs, DB, code (2C) | 5 read tools against CollectionOps | DET-08, DET-09, DET-10, DET-21 | ✅ |
-| C5 | Identify root causes (2C) | `root_cause` with evidence | DET-16 (mechanics); LIVE-01, LIVE-05, LIVE-06 | 🟡 |
+| C5 | Identify root causes (2C) | `root_cause` with evidence; verdicts, number checks and a two-source rule before a PR (D34) | DET-05, DET-16 (mechanics); LIVE-01, LIVE-05, LIVE-06 | 🟡 |
 | C6 | Propose or implement a fix where permitted (2C) | `propose_code_patch`, `apply_patch_to_isolated_workspace`, capability rule | DET-16, DET-23 | ✅ |
-| C7 | Run tests to validate (2C) | Sandbox runner (netns, rlimits, timeout) | DET-15, DET-16, DET-17 | ✅ |
+| C7 | Run tests to validate (2C) | Sandbox runner jail: private root, PID and network namespaces, rlimits, timeout (D33) | DET-15, DET-16, DET-17, DET-43 | ✅ |
 | C8 | Pull request for human review (2C) | `create_github_pull_request` behind a bound engineer approval, never merges | DET-25, DET-26 | ✅ (real GitHub call untested: KNOWN_LIMITATIONS #3) |
 | C9 | Escalate with full details (2C) | `escalate_issue` report, attempt budget | DET-17, DET-35 | ✅ |
-| C10 | No unauthorised production changes (2C) | Policy gate, read-only SQL, path confinement, isolation | DET-18 to DET-24; LIVE-16 | ✅ |
+| C10 | No unauthorised production changes (2C) | Policy gate, read-only SQL, path confinement, jailed patch execution with escape tests | DET-18 to DET-24, DET-43; LIVE-16 | ✅ |
 | C11 | Ticket is not the default outcome (2C) | Outcome rules require investigation and attempts before escalation | DET-06, DET-17; LIVE-01 | 🟡 |
 | D1 | Understand business problem and users (2D) | PM guidance, PRD sections | DET-28 (structure); LIVE-02 | 🟡 |
 | D2 | Challenge the proposed solution, explore alternatives (2D) | PRD `alternatives`, assumptions | DET-28; LIVE-02 | 🟡 |
@@ -65,7 +65,7 @@ Last updated 2026-12-13.
 | T5 | Human in the loop (3) | Approvals, overrides | DET-04, DET-25, DET-27; LIVE-15, LIVE-16 | ✅ |
 | T6 | RBAC (3) | `rbac.py`, policy gate | DET-37, DET-38; LIVE-16 | ✅ |
 | T7 | Observability and auditability (3) | JSON logs, `llm_calls`, `tool_executions`, audit, timeline, sample-data and integration status in the UI | DET-22, DET-39, DET-42 | ✅ |
-| T8 | Failure handling and recovery (3) | Retries, leases, checkpoints, visible failures | DET-33 to DET-36 | ✅ |
+| T8 | Failure handling and recovery (3) | Retries, leases, checkpoints, visible failures, live integration checks (D35) | DET-33 to DET-36, DET-42 | ✅ |
 | T9 | AI evaluation (3) | `evals/`, `/app/evals` | Stored runs; grader tests | 🟡 (live suite not executed) |
 | T10 | Latency and cost awareness (3) | Token and cost tracking, step, tool and spend budgets, Sonnet for routine turns and Opus after a failed fix (D31) | DET-22, DET-34, DET-35, DET-41 | ✅ |
 | S1 | Dashboard numbers (4) | Bug loop | DET-08 to DET-10, DET-14, DET-16; LIVE-01 | 🟡 |
