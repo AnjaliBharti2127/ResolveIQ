@@ -22,7 +22,7 @@ def run(runner, edits):
 
 def test_baseline_suite_passes_which_is_how_the_bugs_shipped(runner):
     r = run(runner, None)
-    assert r["passed"] and r["total"] >= 14 and r["isolation"] == "netns"
+    assert r["passed"] and r["total"] >= 14 and r["isolation"] == "jail"
 
 
 def test_dashboard_defect_is_reproduced_by_a_regression_test(runner):

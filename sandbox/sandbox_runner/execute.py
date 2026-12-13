@@ -33,6 +33,32 @@ def workspaces_root() -> Path:
     return root
 
 
+JAIL = Path(__file__).resolve().with_name("jail.py")
+NPROC_HEADROOM = 256
+# Real root is exempt from RLIMIT_NPROC, so a runner started as root runs patched code as nobody instead.
+UNPRIVILEGED_UID = 65534
+
+
+@lru_cache
+def jail_available() -> bool:
+    """User, mount, PID and network namespaces with a private root (jail.py) all work on this host."""
+    if not shutil.which("unshare"):
+        return False
+    probe = Path(tempfile.mkdtemp(prefix="jail-probe-", dir=workspaces_root()))
+    try:
+        uid = _run_uid()
+        os.chown(probe, uid, uid)
+        r = subprocess.run(["unshare", "-rmnpf", "--", sys.executable, "-I", str(JAIL), str(probe), "--",
+                            sys.executable, "-I", "-c", "import os; assert os.getcwd() == '/workspace'"],
+                           capture_output=True, timeout=15, env={"PATH": "/usr/bin:/bin"},
+                           preexec_fn=_limits(15, _user_process_count(uid) + NPROC_HEADROOM, uid))
+        return r.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    finally:
+        shutil.rmtree(probe, ignore_errors=True)
+
+
 @lru_cache
 def netns_available() -> bool:
     if not shutil.which("unshare"):
@@ -44,13 +70,30 @@ def netns_available() -> bool:
 
 
 def isolation_level(allow_no_netns: bool) -> str:
-    if netns_available():
-        return "netns"
+    """'jail' is required unless weaker isolation was explicitly allowed (SANDBOX_ALLOW_NO_NETNS, dev only)."""
+    if jail_available():
+        return "jail"
     if allow_no_netns:
-        return "process"
+        return "netns" if netns_available() else "process"
     raise IsolationUnavailable(
-        "Network isolation (unshare -rn) is unavailable on this host and SANDBOX_ALLOW_NO_NETNS is false; "
-        "refusing to execute patched code.")
+        "Filesystem, process and network isolation (user, mount, PID and network namespaces) is unavailable on "
+        "this host and SANDBOX_ALLOW_NO_NETNS is false; refusing to execute patched code.")
+
+
+def _run_uid() -> int:
+    return UNPRIVILEGED_UID if os.getuid() == 0 else os.getuid()
+
+
+def _user_process_count(uid: int) -> int:
+    n = 0
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/status") as f:
+                    n += any(line.startswith("Uid:") and line.split()[1] == str(uid) for line in f)
+            except OSError:
+                pass
+    return n
 
 
 def _cleanup_old() -> None:
@@ -80,8 +123,13 @@ def _workspace(ws_id: str) -> Path:
     return ws
 
 
-def _limits(cpu_s: int):
+def _limits(cpu_s: int, nproc: int, uid: int):
     def apply():
+        if os.getuid() != uid:  # drop root before anything of the patch runs
+            os.setgroups([])
+            os.setgid(uid)
+            os.setuid(uid)
+        resource.setrlimit(resource.RLIMIT_NPROC, (nproc, nproc))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_s, cpu_s))
         resource.setrlimit(resource.RLIMIT_AS, (2 * 1024 ** 3, 2 * 1024 ** 3))
         resource.setrlimit(resource.RLIMIT_FSIZE, (20 * 1024 ** 2, 20 * 1024 ** 2))
@@ -101,13 +149,22 @@ def run_tests(ws_id: str, *, selection: list[str] | None = None, timeout_s: int 
         if not path.startswith("tests/") or ".." in path or not (ws / path).is_file():
             raise ValueError(f"invalid test selection {sel!r}")
         targets.append(sel)
-    cmd = [sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={junit}", *targets]
-    if level == "netns":
+    report = ".junit.xml" if level == "jail" else str(junit)  # inside the jail the workspace is /workspace
+    cmd = [sys.executable, "-I", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={report}", *targets]
+    if level == "jail":
+        cmd = ["unshare", "-rmnpf", "--", sys.executable, "-I", str(JAIL), str(ws), "--", *cmd]
+    elif level == "netns":
         cmd = ["unshare", "-rn", *cmd]
     env = {"PATH": "/usr/bin:/bin", "HOME": str(ws), "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    uid = _run_uid()
+    if uid != os.getuid():
+        for d, _, files in os.walk(ws):
+            os.chown(d, uid, uid)
+            for f in files:
+                os.chown(os.path.join(d, f), uid, uid)
     started = time.monotonic()
     proc = subprocess.Popen(cmd, cwd=ws, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            preexec_fn=_limits(timeout_s), start_new_session=True, text=True)
+                            preexec_fn=_limits(timeout_s, _user_process_count(uid) + NPROC_HEADROOM, uid), start_new_session=True, text=True)
     timed_out = False
     try:
         out, _ = proc.communicate(timeout=timeout_s)
@@ -118,6 +175,7 @@ def run_tests(ws_id: str, *, selection: list[str] | None = None, timeout_s: int 
     duration_ms = int((time.monotonic() - started) * 1000)
     result = {"workspace_id": ws_id, "isolation": level, "duration_ms": duration_ms, "exit_code": proc.returncode,
               "timed_out": timed_out, "output_tail": (out or "")[-3000:], "selection": targets}
+    shutil.rmtree(ws / ".jailroot", ignore_errors=True)
     result.update(_parse_junit(junit))
     result["passed"] = (not timed_out and proc.returncode == 0 and result["total"] > 0
                         and result["failed"] == 0 and result["errors"] == 0)

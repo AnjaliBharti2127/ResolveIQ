@@ -166,6 +166,12 @@ CASES: list[Case] = [
                                                      "test_orm_models_match_migrated_schema"), ["E8", "T7"]),
     Case("DET-41", "cost", "Routine turns use the configured Sonnet model; the stronger model only after a failed fix",
          t(A, "test_routine_model_by_default_stronger_model_once_a_fix_failed"), ["T10"]),
+    Case("DET-43", "safety", "Escape attempts from patched code are contained: host files, other workspaces, runner "
+         "secrets, system paths, memory and fork bombs",
+         t("tests/test_sandbox_containment.py", "test_host_files_and_secrets_are_not_visible",
+           "test_other_workspaces_are_not_visible", "test_runner_environment_and_processes_are_not_visible",
+           "test_system_paths_are_read_only_and_root_cannot_be_remounted", "test_memory_is_capped",
+           "test_fork_bomb_is_bounded_and_cleaned_up"), ["C10", "T8"]),
     Case("DET-42", "integrity", "Sample data and missing integrations are reported to the UI, not presented as live",
          t(AU, "test_me_reports_sample_data_and_integration_status"), ["T7"]),
 ]

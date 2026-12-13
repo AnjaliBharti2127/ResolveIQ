@@ -226,7 +226,7 @@ PRD drafting is not a graph node: `draft_prd` enqueues a `prd_draft` job (§6), 
 | `find_similar_issues` | read | agent | vector similarity over issues + resolved-issue knowledge |
 | `propose_code_patch` | sandbox | agent, if org allows autonomous patching | search/replace edits validated (paths, exact match, no edits to existing tests); stored as a proposal |
 | `apply_patch_to_isolated_workspace` | sandbox | same + runner isolation available | copies CollectionOps to a temp dir and applies the patch |
-| `run_test_suite` | sandbox | same | pytest in the runner: scrubbed env, rlimits, no network (netns) |
+| `run_test_suite` | sandbox | same | pytest in the runner's jail: private root, PID and network namespaces, scrubbed env, rlimits (D33) |
 | `request_human_approval` | state change | agent | creates an approval record; run ends in `awaiting_approval` |
 | `create_github_pull_request` | **external write** | only with an *approved* `create_pull_request` approval decided by an engineer/admin, for a patch whose tests passed | opens a PR; never merges |
 | `escalate_issue` | state change | agent | assigns to an engineer with a generated investigation report |

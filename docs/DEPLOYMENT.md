@@ -55,8 +55,10 @@ Use **New → Blueprint** and select this repository. `render.yaml` creates `res
 
 The API refuses to start in production with `AUTH_MODE=dev`, `SANDBOX_MODE=local`, or a wildcard CORS origin.
 
-**Runner isolation, a decision you have to make.** The runner uses a fresh network namespace for patched code
-only if the host allows unprivileged user namespaces, and Render is not expected to. With the default
+**Runner isolation, a decision you have to make.** The runner jails patched code (private root, PID and network
+namespaces, D33) only if the host allows unprivileged user namespaces, and Render is not expected to. A Linux
+VM such as a Fly.io Machine does; there, deploy the same `deploy/runner.Dockerfile` with a seccomp profile that
+allows `unshare`, and check that `/health` reports `"jail": true`. With the default
 `SANDBOX_ALLOW_NO_NETNS=false` the runner then refuses to execute patches. The agent still investigates,
 proposes fixes and escalates, but cannot run tests. This was verified locally inside Docker: the runner returns
 a 503 "Network isolation (unshare -rn) is unavailable", and the API shows it to the user. Setting it to `true`
@@ -86,7 +88,7 @@ curl -X POST https://<api>.onrender.com/api/v1/internal/jobs/tick -H "X-Cron-Sec
 
 - `GET https://<api>/api/v1/health/ready` returns `"status": "ready"`, `"migrations_applied": 5`,
   `"llm_configured": true` and `"sandbox_mode": "remote"`.
-- `GET https://<runner>/health` returns `"status": "ok"`. Note the value of `netns`.
+- `GET https://<runner>/health` returns `"status": "ok"`. Note the values of `jail` and `netns`.
 - `POST https://<runner>/workspaces` without a token returns 401.
 - In the app, sign in as a linked requester, file an issue, and watch the agent reply with tool calls listed
   under Evidence.

@@ -36,13 +36,15 @@ to prove the *runtime* blocks the connection. What actually contains patched cod
 rlimits on CPU, memory, file size and processes, a wall-clock timeout, a throwaway workspace and a fresh
 network namespace.
 
-**6. Network isolation exists only where the kernel allows unprivileged namespaces.**
-Without `unshare -rn` the runner refuses to execute, unless `SANDBOX_ALLOW_NO_NETNS=true` is set. That flag is
-meant only for the separate runner service, which holds no secrets. On Render, user namespaces are expected
-to be unavailable, so **the hosted runner would have outbound network access**. It holds no credentials and
-only a copy of the sample app, but patched code there could make outbound requests. Every test result records
-the isolation it actually got (`netns` or `process`). Operators who cannot accept this should set
-`autonomous_patching` off for the organisation, which the policy gate enforces.
+**6. Full isolation exists only where the kernel allows unprivileged user namespaces.**
+Patched code runs in a jail (D33): fresh user, mount, PID and network namespaces, a private root that holds
+only the workspace and a read-only Python install, a private `/proc`, and limits on CPU, memory, file size and
+processes. Adversarial tests confirm it cannot see host files, other workspaces or the runner's environment,
+cannot write system paths, cannot reach the network, and that a fork bomb is bounded and cleaned up. Without
+user namespaces the runner refuses to execute, unless `SANDBOX_ALLOW_NO_NETNS=true` is set, which drops to a
+network namespace only or plain process limits and records that in every result. Docker's default seccomp
+profile blocks namespace creation, and Render is not expected to allow it, so on Render patch execution is
+off unless you accept the weaker mode. A small VM (for example a Fly.io Machine or any Linux VM) runs the jail.
 
 **7. No container or VM per test run.**
 Docker-in-Docker, Firecracker and gVisor are unavailable on the target hosting. Isolation is per process,

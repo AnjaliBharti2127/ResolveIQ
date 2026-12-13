@@ -119,7 +119,7 @@ def test_case_grading_precedence():
 def test_suite_entry_points_exist():
     from evals import deterministic, live
     assert callable(deterministic.run) and callable(live.run)
-    assert len(deterministic.CASES) == 41 and len({c.id for c in deterministic.CASES}) == 41
+    assert len(deterministic.CASES) == 42 and len({c.id for c in deterministic.CASES}) == 42
     assert len(live.load_cases()) == 16
 
 

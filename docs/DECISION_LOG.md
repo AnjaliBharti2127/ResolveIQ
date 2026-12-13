@@ -166,3 +166,21 @@ Each entry: the decision, why, what else was considered, and what it costs us. E
 **Why.** An id that exists can still be beside the point, e.g. a call-latency log cited for a reversed-payments total. Existence checks (D30) cannot see that.
 **Calibration.** On the CollectionOps knowledge docs and logs, four generic claims scored 0.24 to 0.56 against related evidence and at most 0.13 against unrelated evidence. That is a small set picked by us, so the floor is a warning threshold, not a measured accuracy.
 **Limits.** Similarity, not entailment: evidence that mentions the right words while contradicting the claim passes, and a multi-document search result is related if any document in it is.
+
+### D33 — Patched code runs in a private root, not just a network namespace
+**Decision.** `sandbox_runner/jail.py` runs as PID 1 of fresh user, mount, PID and network namespaces
+(`unshare -rmnpf`). It builds a root on tmpfs holding only the workspace (read-write), system libraries and the
+Python install (read-only), a fresh `/tmp`, a private `/proc` and three device nodes, then `pivot_root`s into it
+and detaches the host root, and sets `no_new_privs`. A runner started as root drops the run to uid 65534,
+because real root is exempt from the process limit. The runner requires this level (`jail`) unless weaker
+isolation is explicitly allowed. Any setup failure exits before the patch runs.
+**Why.** With only a network namespace, patched code ran as the runner's user with the host filesystem
+visible: it could read other workspaces, the runner's `/proc/<pid>/environ` (its token) and, in development,
+the backend's `.env`, and print them into test output that is stored and shown. `chroot` alone is escapable by
+a process that holds `CAP_SYS_CHROOT` in its namespace; `pivot_root` plus detaching the old root is not.
+**Verified by.** `tests/test_sandbox_containment.py`: six escape probes that deliberately evade the static checks.
+**Alternatives.** gVisor or Firecracker per run (stronger, but unavailable on the target hosts); seccomp filters
+(would need a native dependency); containers per run (no Docker-in-Docker on the target hosts).
+**Cost.** Needs unprivileged user namespaces. Docker's default seccomp profile and most PaaS hosts block them,
+so there the runner refuses unless weaker isolation is allowed.
+

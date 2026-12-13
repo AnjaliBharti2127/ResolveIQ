@@ -34,7 +34,8 @@ class TestIn(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "netns": execute.netns_available(), "allow_no_netns": ALLOW_NO_NETNS}
+    return {"status": "ok", "jail": execute.jail_available(), "netns": execute.netns_available(),
+            "allow_no_netns": ALLOW_NO_NETNS}
 
 
 @app.post("/workspaces")
