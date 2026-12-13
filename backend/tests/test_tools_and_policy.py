@@ -346,3 +346,19 @@ def test_strict_schemas_keep_fields_named_like_keywords():
     assert set(pr["properties"]) == {"patch_id", "title", "body"} and set(pr["required"]) == set(pr["properties"])
     assert "title" in PRD_SCHEMA["properties"] and "title" in PRD_SCHEMA["required"]
     assert "title" not in pr["properties"]["title"]  # the keyword is still stripped from the field's schema
+
+
+def test_cited_evidence_unrelated_to_the_root_cause_is_flagged(ctx_factory):
+    from app.agent.grounding import relevance
+    ctx = ctx_factory()
+    call(ctx, "search_application_logs", {"event": "reconciliation_mismatch"})           # E1
+    call(ctx, "retrieve_business_rules", {"query": "calling hours for customers", "include_superseded": False})  # E2
+    root_cause = "The dashboard total collected includes reversed payments, so it disagrees with reconciliation"
+    _, body = call(ctx, "propose_code_patch", {"purpose": "fix", "root_cause": root_cause,
+                                               "evidence_ids": ["E1", "E2"], "edits": [CORRECT_FIX]})
+    scores = relevance(ctx.db, ctx.issue.id, root_cause, ["E1", "E2"])
+    assert scores["E1"] > 0.15 > scores["E2"]
+    assert body["result"]["weakly_related_evidence_ids"] == ["E2"]
+    _, body = call(ctx, "propose_code_patch", {"purpose": "fix", "root_cause": root_cause,
+                                               "evidence_ids": ["E1"], "edits": [CORRECT_FIX]})
+    assert "weakly_related_evidence_ids" not in body["result"]

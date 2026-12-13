@@ -554,3 +554,16 @@ def test_routine_model_by_default_stronger_model_once_a_fix_failed(agent, make_i
     defaults = Settings.model_fields
     assert defaults["anthropic_model"].default == "claude-sonnet-5-5"
     assert defaults["anthropic_model_hard"].default == "claude-opus-5-5"
+
+
+def test_classification_citing_unrelated_evidence_is_warned_not_blocked(agent, make_issue):
+    agent(tool_call("search_application_logs", {"event": "call_setup_slow"}),
+          final(message_to_user="Looking into the totals.",
+                classification=classification("bug", "The dashboard total includes reversed payments", ["E1"], "medium"),
+                next_action="ask_user", decision_summary="d"))
+    issue = make_issue("riya", "Total collected looks too high.")
+    drain()
+    with session_scope() as db:
+        assert db.scalar(select(Classification)).evidence_refs == ["E1"]  # kept: a warning, not a rejection
+    meta = messages(issue["id"], "agent")[-1].metadata_
+    assert any("shares little" in w and "E1" in w for w in meta["warnings"])

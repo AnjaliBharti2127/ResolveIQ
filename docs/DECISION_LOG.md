@@ -160,3 +160,9 @@ Each entry: the decision, why, what else was considered, and what it costs us. E
 **Not verified.** No live run has been possible in this environment (no API key), so neither model's quality on these tasks nor the cost saving has been measured. The live suite records the model per call, so a run with a key will show both.
 **Cost.** A switch mid-issue starts a new prompt-cache namespace for that issue (caches are per model).
 
+
+### D32 — Cited evidence is checked for relevance as well as existence; it warns, never blocks
+**Decision.** `agent/grounding.py` embeds the claim (a classification rationale or a patch root cause) and each cited evidence item's underlying content (tool input and output, knowledge document, or message) with the retrieval embedder. A ref below cosine 0.15 is reported: a warning on the agent's reply and `weakly_related_refs` in the run report for classifications, and `weakly_related_evidence_ids` in the patch tool's result so the model can re-cite.
+**Why.** An id that exists can still be beside the point, e.g. a call-latency log cited for a reversed-payments total. Existence checks (D30) cannot see that.
+**Calibration.** On the CollectionOps knowledge docs and logs, four generic claims scored 0.24 to 0.56 against related evidence and at most 0.13 against unrelated evidence. That is a small set picked by us, so the floor is a warning threshold, not a measured accuracy.
+**Limits.** Similarity, not entailment: evidence that mentions the right words while contradicting the claim passes, and a multi-document search result is related if any document in it is.
