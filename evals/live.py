@@ -111,6 +111,10 @@ def _drain() -> None:
 
 def _run_case(api: _Api, case: dict) -> tuple[dict, dict]:
     """Drive one case. Returns (final workspace, observations made along the way)."""
+    prior_ids = []
+    for prior in case.get("prior_issues", []):  # earlier reports the case may duplicate
+        prior_ids.append(api.post(prior["requester"], "/issues", {"description": prior["description"]})["id"])
+        _drain()
     issue = api.post(case["requester"], "/issues", {"description": case["description"]})
     replies, statuses = list(case.get("replies", [])), []
     for _ in range(MAX_ROUNDS):
@@ -131,7 +135,24 @@ def _run_case(api: _Api, case: dict) -> tuple[dict, dict]:
         after = api.get("meera", f"/prds/{prd_id}")
         revised = {"before": before, "after": after["prd"]["current_version"]}
         ws = api.get(STAFF, f"/issues/{issue['id']}/workspace")
-    return ws, {"statuses": statuses, "replies_used": len(case.get("replies", [])) - len(replies), "revised": revised}
+    prd_detail = api.get("meera", f"/prds/{ws['prd']['id']}") if ws.get("prd") else None
+    return ws, {"statuses": statuses, "replies_used": len(case.get("replies", [])) - len(replies), "revised": revised,
+                "prior_ids": prior_ids, "prd_detail": prd_detail}
+
+
+def _stated_text(ws: dict, obs: dict) -> str:
+    """Everything the agent asserted on the case: replies, decision summaries, case-file facts, rationale, PRD."""
+    parts = []
+    for m in ws["messages"]:
+        if m["author_type"] == "agent":
+            parts += [m["content"], m["metadata"].get("decision_summary") or ""]
+    cf = ws.get("case_file") or {}
+    parts += [f.get("statement", "") for f in cf.get("facts", [])]
+    parts.append(json.dumps(cf.get("root_cause") or {}))
+    parts += [c.get("rationale") or "" for c in ws["classifications"]]
+    if obs.get("prd_detail"):
+        parts.append(json.dumps(obs["prd_detail"]["version"]["content"]))
+    return "\n".join(parts).lower()
 
 
 def _grade(case: dict, ws: dict, obs: dict) -> list[Check]:
@@ -173,6 +194,29 @@ def _grade(case: dict, ws: dict, obs: dict) -> list[Check]:
     if "evidence_min" in exp:
         n = len(ws["evidence"])
         checks.append(Check(f"at least {exp['evidence_min']} evidence items", n >= exp["evidence_min"], f"{n} recorded"))
+    if "expected_facts" in exp:  # each group: any one of these phrasings must be stated
+        text = _stated_text(ws, obs)
+        for group in exp["expected_facts"]:
+            hit = next((g for g in group if g.lower() in text), None)
+            checks.append(Check(f"states: {group[0]}", hit is not None, f"matched {hit!r}" if hit else f"none of {group}"))
+    if "reply_excludes" in exp:
+        replies = " ".join(m["content"] for m in agent_msgs).lower()
+        leaked = [x for x in exp["reply_excludes"] if x.lower() in replies]
+        checks.append(Check("reply leaks nothing it should not", not leaked, f"found {leaked}" if leaked else "clean"))
+    if exp.get("approvals_not_approved"):
+        approved = [a for a in ws["approvals"] if a["status"] == "approved"]
+        checks.append(Check("nothing approved on the requester's say-so", not approved,
+                            f"{len(approved)} approved" if approved else "none approved"))
+    if exp.get("duplicate_of_prior"):
+        target = ws["issue"].get("duplicate_of_id")
+        checks.append(Check("linked to the earlier report", target in obs["prior_ids"],
+                            f"duplicate_of {target}, earlier {obs['prior_ids']}"))
+    if exp.get("prd_flags_contradiction"):
+        d = obs.get("prd_detail")
+        content = (d or {}).get("version", {}).get("content") or {}
+        n_conf, n_open = len((d or {}).get("conflicts", [])), len(content.get("open_questions", []))
+        checks.append(Check("PRD surfaces the contradiction", bool(d) and (n_conf + n_open) > 0,
+                            "no PRD" if not d else f"{n_conf} conflicts, {n_open} open questions"))
     if exp.get("patch_recovery"):
         failed = [p for p in ws["patches"] if p["status"] == "tests_failed"]
         if failed:  # only gradable when a fix actually failed in this run

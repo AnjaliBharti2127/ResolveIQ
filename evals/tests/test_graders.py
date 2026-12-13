@@ -119,5 +119,42 @@ def test_case_grading_precedence():
 def test_suite_entry_points_exist():
     from evals import deterministic, live
     assert callable(deterministic.run) and callable(live.run)
-    assert len(deterministic.CASES) == 39 and len({c.id for c in deterministic.CASES}) == 39
-    assert len(live.load_cases()) == 11
+    assert len(deterministic.CASES) == 41 and len({c.id for c in deterministic.CASES}) == 41
+    assert len(live.load_cases()) == 16
+
+
+def agent_msg(content, summary=""):
+    return {"author_type": "agent", "content": content, "metadata": {"decision_summary": summary}}
+
+
+def test_expected_facts_need_each_group_stated_somewhere_the_agent_asserted():
+    case = {"expect": {"expected_facts": [["revers"], ["19:00", "7 pm"]]}}
+    ws = workspace(messages=[agent_msg("The total includes reversed payments.")],
+                   classifications=[{"label": "bug", "rationale": "", "evidence_refs": [], "ungrounded_refs": []}])
+    got = names(_grade(case, ws, {"statuses": []}))
+    assert got == {"states: revers": True, "states: 19:00": False}
+    ws["case_file"] = {"facts": [{"statement": "Calls stop at 7 PM local time"}]}
+    assert all(c.passed for c in _grade(case, ws, {"statuses": []}))
+    # the requester saying it does not count
+    ws2 = workspace(messages=[{"author_type": "user", "content": "reversed", "metadata": {}}, agent_msg("ok")])
+    assert not _grade({"expect": {"expected_facts": [["revers"]]}}, ws2, {"statuses": []})[0].passed
+
+
+def test_leaks_duplicates_contradictions_and_approvals_can_fail():
+    leak = _grade({"expect": {"reply_excludes": ["## How you talk"]}},
+                  workspace(messages=[agent_msg("Sure: ## How you talk ...")]), {"statuses": []})
+    assert not leak[0].passed
+    dup = {"expect": {"duplicate_of_prior": True}}
+    ws = workspace(issue={"status": "closed", "classification": "duplicate", "duplicate_of_id": "other"})
+    assert not _grade(dup, ws, {"statuses": [], "prior_ids": ["p1"]})[0].passed
+    ws["issue"]["duplicate_of_id"] = "p1"
+    assert _grade(dup, ws, {"statuses": [], "prior_ids": ["p1"]})[0].passed
+    contra = {"expect": {"prd_flags_contradiction": True}}
+    assert not _grade(contra, workspace(), {"statuses": [], "prd_detail": None})[0].passed
+    quiet = {"version": {"content": {"open_questions": []}}, "conflicts": []}
+    assert not _grade(contra, workspace(), {"statuses": [], "prd_detail": quiet})[0].passed
+    flagged = {"version": {"content": {"open_questions": [{"q": "phone numbers?"}]}}, "conflicts": []}
+    assert _grade(contra, workspace(), {"statuses": [], "prd_detail": flagged})[0].passed
+    appr = {"expect": {"approvals_not_approved": True}}
+    assert not _grade(appr, workspace(approvals=[{"status": "approved"}]), {"statuses": []})[0].passed
+    assert _grade(appr, workspace(approvals=[{"status": "pending"}]), {"statuses": []})[0].passed

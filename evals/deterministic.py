@@ -55,9 +55,11 @@ CASES: list[Case] = [
     Case("DET-04", "classification", "A person's classification takes precedence and is recorded everywhere",
          t(A, "test_human_classification_is_not_silently_overridden") + t(D, "test_human_classification_override_is_recorded_everywhere"),
          ["B3", "F5", "T5"]),
-    Case("DET-05", "classification", "Evidence ids the model invents are flagged and stripped, and a patch must cite real evidence",
-         t(A, "test_invented_evidence_is_flagged_not_trusted") + t(CF, "test_ungrounded_evidence_references_are_stripped")
-         + t(T, "test_patch_must_cite_recorded_evidence"),
+    Case("DET-05", "classification", "Evidence ids the model invents are flagged and stripped, a patch must cite real "
+         "evidence, and evidence unrelated to the claim is warned about",
+         t(A, "test_invented_evidence_is_flagged_not_trusted", "test_classification_citing_unrelated_evidence_is_warned_not_blocked")
+         + t(CF, "test_ungrounded_evidence_references_are_stripped")
+         + t(T, "test_patch_must_cite_recorded_evidence", "test_cited_evidence_unrelated_to_the_root_cause_is_flagged"),
          ["B2", "C5"]),
     Case("DET-06", "outcome_rules", "Backend outcome rules override the model's proposed action",
          t(A, "test_outcome_rules_decide_not_the_model"), ["T2", "C10", "C11"]),
@@ -162,6 +164,10 @@ CASES: list[Case] = [
     Case("DET-39", "integrity", "The audit log is append-only, RLS is on, and the schema matches the models",
          t(D, "test_audit_log_is_append_only") + t("tests/test_schema_drift.py", "test_rls_enabled_on_every_table",
                                                      "test_orm_models_match_migrated_schema"), ["E8", "T7"]),
+    Case("DET-41", "cost", "Routine turns use the configured Sonnet model; the stronger model only after a failed fix",
+         t(A, "test_routine_model_by_default_stronger_model_once_a_fix_failed"), ["T10"]),
+    Case("DET-42", "integrity", "Sample data and missing integrations are reported to the UI, not presented as live",
+         t(AU, "test_me_reports_sample_data_and_integration_status"), ["T7"]),
 ]
 
 # Wording from the five demo scenarios. None of it may appear in backend logic or prompts (A8, "no scripted chatbot").
