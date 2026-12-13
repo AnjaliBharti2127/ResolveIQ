@@ -208,3 +208,17 @@ the check is `verified`.
 **Why.** A key that is set but revoked, a model id the account cannot use, or a token without push rights all
 looked "connected" before, and the UI would have presented failures as a working integration.
 
+### D36 — Learned word vectors were tried for retrieval and rejected on held-out evidence
+**Tried.** A hybrid embedder: 156 hashed lexical and concept dimensions plus 100 dimensions of
+frequency-weighted mean GloVe 6B vectors (50k most frequent words, int8, about 5 MB, fetched from the gensim-data
+GitHub release; Hugging Face is not reachable from the build environment). The mixing weight was chosen on the
+v1 paraphrase sets only (plateau at 0.3 to 0.5, picked 0.4: v1 recall@1 0.79 to 0.83).
+**Measured once on `heldout_v2` (n=24) and `negatives_v2` (n=6), both committed before the experiment:**
+recall@1 0.75 and recall@3 0.875, identical to the existing embedder; negatives rejected below the 0.15 floor fell
+from 6/6 to 0/6 (max score 0.127 to 0.417).
+**Decision.** Not adopted. Mean word vectors make unrelated texts look alike, which would also have disabled the
+evidence relevance check (D32, D34) calibrated on the current embedder. Re-tuning after seeing the held-out
+results would have been tuning on the test set. The 85% recall@1 target is not met: held-out recall@1 is 0.75
+(v2) and 0.70 (v1). A small learned sentence encoder (for example a MiniLM-class model behind an embeddings API
+or ONNX runtime) is the next thing to try where the model weights can be downloaded.
+
