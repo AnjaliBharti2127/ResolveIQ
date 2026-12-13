@@ -10,6 +10,8 @@ interface AuthState {
   config: AuthConfig | undefined;
   me: Me | undefined;
   status: "loading" | "signed_out" | "signed_in";
+  /** The sign-in worked but the server refused access (no membership, profile not linked). */
+  accessError: unknown;
   can: (permission: string) => boolean;
   devLogin: (email: string) => Promise<void>;
   emailLogin: (email: string, password: string) => Promise<void>;
@@ -81,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       config: config.data,
       me: me.data,
       status,
+      accessError: token && me.isError ? me.error : null,
       can: (permission) => !!me.data?.permissions.includes(permission),
       devLogin: async (email) => {
         const res = await api.post<{ access_token: string }>("/auth/dev-login", { email });
@@ -109,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clear();
       },
     };
-  }, [config.data, config.isLoading, me.data, me.isLoading, token, mode, qc, clear]);
+  }, [config.data, config.isLoading, me.data, me.isLoading, me.isError, me.error, token, mode, qc, clear]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

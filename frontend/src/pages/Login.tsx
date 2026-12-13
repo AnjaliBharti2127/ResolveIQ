@@ -14,7 +14,7 @@ const roleBlurb: Record<string, string> = {
 };
 
 export default function Login() {
-  const { status, config, devLogin, emailLogin, magicLink } = useAuth();
+  const { status, config, accessError, devLogin, emailLogin, magicLink, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? "/app";
@@ -65,6 +65,15 @@ export default function Login() {
         </div>
         {!config ? (
           <LoadingRows rows={3} />
+        ) : accessError ? (
+          <div role="alert">
+            <h1 className="text-lg font-semibold">You're signed in, but you don't have access yet</h1>
+            <p className="mt-2 text-[13px] text-muted">
+              {accessError instanceof Error ? accessError.message : "The server refused access for this account."}
+            </p>
+            <p className="mt-2 text-[13px] text-muted">An administrator of your organisation can add you from Settings.</p>
+            <Button className="mt-5" onClick={() => signOut()}>Sign out</Button>
+          </div>
         ) : config.mode === "dev" ? (
           <>
             <h1 className="text-lg font-semibold">Choose a demo account</h1>

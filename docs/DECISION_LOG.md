@@ -139,3 +139,8 @@ Each entry: the decision, why, what else was considered, and what it costs us. E
 **Decision.** `strict_schema()` strips unsupported JSON-schema keywords only from schema nodes, never from `properties` maps.
 **Why.** It used to strip any key named `title`, which silently removed the `title` field from the pull-request tool and the PRD output. Found when the PRD schema came out with five properties instead of six; a regression test now checks both schemas.
 
+
+### D28 — Identity-provider subjects are linked to profiles explicitly, never by email
+**Decision.** `users.auth_subject` maps an identity-provider `sub` to an existing profile. It is set only by an administrator with `scripts/link_user.py`, which writes an audit event. A first sign-in whose email matches an unlinked profile gets `403 account_not_linked`, and the sign-in page shows the reason.
+**Why.** Seeded demo users have deterministic ids, while Supabase assigns its own. Before this, the first Supabase sign-in as a seeded user hit the unique email constraint and returned a 500. Linking automatically by email would let whoever controls an identity-provider account with that address inherit the profile and its role.
+**Alternatives.** Re-keying the user id across every foreign key (fragile). Trusting `email_verified` claims (depends on provider configuration the backend cannot see).

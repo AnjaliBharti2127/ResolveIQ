@@ -85,3 +85,35 @@ def test_dev_login_disabled_outside_dev_mode(client, monkeypatch):
     monkeypatch.setattr(system, "get_settings", lambda: Settings(auth_mode="supabase", supabase_jwt_secret="s" * 40))
     r = client.post("/api/v1/auth/dev-login", json={"email": "sam@demo.resolveiq.dev"})
     assert r.status_code == 403
+
+
+def _foreign_token(sub: str, email: str) -> str:
+    """A token signed like a dev token but with an identity-provider subject that is not a profile id."""
+    s = get_settings()
+    return jwt.encode({"sub": sub, "email": email, "aud": "authenticated", "iss": auth.DEV_ISSUER,
+                       "exp": datetime.now(UTC) + timedelta(minutes=5)}, s.dev_jwt_secret, algorithm="HS256")
+
+
+def test_existing_email_is_not_linked_automatically_and_admin_link_grants_access(client):
+    from sqlalchemy import select
+
+    from app.db import session_scope
+    from app.models import AuditEvent, User
+    from scripts.link_user import link
+
+    sub = str(uuid.uuid4())
+    headers = {"Authorization": f"Bearer {_foreign_token(sub, 'Riya@demo.resolveiq.dev')}"}
+    r = client.get("/api/v1/me", headers=headers)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "account_not_linked"
+    with session_scope() as db:  # nothing was created by the refused sign-in
+        assert db.scalar(select(User).where(User.id == uuid.UUID(sub))) is None
+
+    assert "Linked riya@demo.resolveiq.dev" in link("riya@demo.resolveiq.dev", sub)
+    r = client.get("/api/v1/me", headers=headers)
+    assert r.status_code == 200, r.text
+    assert r.json()["user"]["email"] == "riya@demo.resolveiq.dev" and r.json()["role"] == "requester"
+    with session_scope() as db:
+        assert db.scalar(select(AuditEvent).where(AuditEvent.action == "member.auth_linked")) is not None
+
+    with pytest.raises(SystemExit, match="already linked"):
+        link("arjun@demo.resolveiq.dev", sub)

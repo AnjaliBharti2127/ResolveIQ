@@ -53,6 +53,7 @@ def _clean():
             db.execute(text(f"DELETE FROM {table}"))
         db.execute(text("ALTER TABLE audit_events ENABLE TRIGGER audit_events_no_update"))
         db.execute(text("UPDATE knowledge_documents SET status='current' WHERE metadata->>'seed_file' <> 'br-call-001-v1.md'"))
+        db.execute(text("UPDATE users SET auth_subject = NULL"))
         db.execute(text("UPDATE organizations SET next_issue_number=1, next_ticket_number=1, "
                         "settings='{\"autonomous_patching\": true, \"github_enabled\": false}'::jsonb"))
         db.execute(text("""UPDATE memberships m SET role = CASE split_part(u.email,'@',1)

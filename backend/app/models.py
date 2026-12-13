@@ -50,6 +50,7 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     email: Mapped[str] = mapped_column(Text, unique=True)
     display_name: Mapped[str] = mapped_column(Text)
+    auth_subject: Mapped[str | None] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = _created()
 
 

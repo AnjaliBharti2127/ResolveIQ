@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import jwt
 from fastapi import Depends, Header, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -85,16 +85,22 @@ def get_principal(
     if not authorization or not authorization.lower().startswith("bearer "):
         raise Unauthorized("Missing bearer token")
     claims = verify_token(authorization.split(" ", 1)[1].strip())
-    try:
-        user_id = uuid.UUID(claims["sub"])
-    except ValueError as exc:
-        raise Unauthorized("Token subject is not a valid user id") from exc
-
-    user = db.get(User, user_id)
+    subject = str(claims["sub"])
+    user = db.scalar(select(User).where(User.auth_subject == subject))
+    if user is None:
+        try:
+            user_id = uuid.UUID(subject)
+        except ValueError as exc:
+            raise Unauthorized("Token subject is not a valid user id") from exc
+        user = db.get(User, user_id)
     if user is None:
         email = claims.get("email")
         if not email:
             raise Forbidden("Token has no email claim; cannot provision user", code="not_provisioned")
+        if db.scalar(select(User.id).where(func.lower(User.email) == email.lower())) is not None:
+            # Never link by email automatically: whoever controls the IdP account would inherit the profile.
+            raise Forbidden("A profile with this email exists but is not linked to this sign-in. "
+                            "An administrator can link it with scripts/link_user.py.", code="account_not_linked")
         # First sign-in: create the profile row. Access still requires an admin to add a membership.
         meta = claims.get("user_metadata") or {}
         user = User(id=user_id, email=email, display_name=meta.get("full_name") or email.split("@")[0])
@@ -102,7 +108,7 @@ def get_principal(
         db.commit()
 
     query = select(Membership, Organization).join(Organization, Organization.id == Membership.org_id).where(
-        Membership.user_id == user_id)
+        Membership.user_id == user.id)
     if x_org_id:
         try:
             query = query.where(Membership.org_id == uuid.UUID(x_org_id))

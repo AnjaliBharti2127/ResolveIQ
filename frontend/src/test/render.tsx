@@ -35,7 +35,7 @@ export function makeMe(role: Role, overrides: Partial<Me["user"]> = {}): Me {
  * Render a page inside the real providers with a fake API.
  * `routes` maps "GET /issues" style keys (path without /api/v1, no query) to a value or a handler.
  */
-export function renderPage(ui: ReactElement, opts: { me: Me; path?: string; route?: string; routes?: Record<string, unknown | Handler> }) {
+export function renderPage(ui: ReactElement, opts: { me: Me; path?: string; route?: string; routes?: Record<string, unknown | Handler>; gate?: boolean }) {
   const calls: Call[] = [];
   const routes: Record<string, unknown> = {
     "GET /auth/config": { mode: "dev", dev_users: [] },
@@ -66,7 +66,7 @@ export function renderPage(ui: ReactElement, opts: { me: Me; path?: string; rout
       <AuthProvider>
         <MemoryRouter initialEntries={[opts.route ?? "/"]}>
           <Routes>
-            <Route path={opts.path ?? "/"} element={<Gate>{ui}</Gate>} />
+            <Route path={opts.path ?? "/"} element={opts.gate === false ? ui : <Gate>{ui}</Gate>} />
             <Route path="*" element={<p>navigated away</p>} />
           </Routes>
         </MemoryRouter>
